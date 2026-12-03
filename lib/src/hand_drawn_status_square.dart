@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import 'hand_drawn_toolkit_defaults.dart';
 import 'hand_drawn_toolkit_helpers.dart';

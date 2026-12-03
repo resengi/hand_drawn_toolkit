@@ -284,7 +284,7 @@ class NotebookEntry extends MultiChildRenderObjectWidget {
   }
 
   const NotebookEntry._({
-    required List<_Piece> pieces,
+    required this._pieces,
     required this.style,
     required this.fit,
     required this.scaleDownContentFraction,
@@ -296,8 +296,7 @@ class NotebookEntry extends MultiChildRenderObjectWidget {
     required this.firstRowIndent,
     required super.children,
     super.key,
-  }) : _pieces = pieces,
-       assert(minRows >= 1, 'minRows must be at least 1');
+  }) : assert(minRows >= 1, 'minRows must be at least 1');
 
   final List<_Piece> _pieces;
 
@@ -470,46 +469,27 @@ class _Fragment {
 class _RenderNotebookEntry extends RenderBox
     with ContainerRenderObjectMixin<RenderBox, _NotebookEntryParentData> {
   _RenderNotebookEntry({
-    required List<_Piece> pieces,
-    required TextStyle baseTextStyle,
-    required TextDirection textDirection,
-    required TextScaler textScaler,
-    required NotebookFit fit,
-    required double scaleDownContentFraction,
-    required TextAlignVertical textAlignVertical,
-    required int minRows,
-    required bool wrap,
-    required double indent,
-    required double firstRowIndent,
-    required double leadingMargin,
-    required double trailingMargin,
-    required double lineHeight,
-    required Color lineColor,
-    required double strokeWidth,
-    required int seed,
-    required bool uniformLines,
-    required double irregularity,
-    required int segments,
-  }) : _pieces = pieces,
-       _baseTextStyle = baseTextStyle,
-       _textDirection = textDirection,
-       _textScaler = textScaler,
-       _fit = fit,
-       _scaleDownContentFraction = scaleDownContentFraction,
-       _textAlignVertical = textAlignVertical,
-       _minRows = minRows,
-       _wrap = wrap,
-       _indent = indent,
-       _firstRowIndent = firstRowIndent,
-       _leadingMargin = leadingMargin,
-       _trailingMargin = trailingMargin,
-       _lineHeight = lineHeight,
-       _lineColor = lineColor,
-       _strokeWidth = strokeWidth,
-       _seed = seed,
-       _uniformLines = uniformLines,
-       _irregularity = irregularity,
-       _segments = segments;
+    required this._pieces,
+    required this._baseTextStyle,
+    required this._textDirection,
+    required this._textScaler,
+    required this._fit,
+    required this._scaleDownContentFraction,
+    required this._textAlignVertical,
+    required this._minRows,
+    required this._wrap,
+    required this._indent,
+    required this._firstRowIndent,
+    required this._leadingMargin,
+    required this._trailingMargin,
+    required this._lineHeight,
+    required this._lineColor,
+    required this._strokeWidth,
+    required this._seed,
+    required this._uniformLines,
+    required this._irregularity,
+    required this._segments,
+  });
 
   // ── Layout-affecting inputs (a change relays out) ─────────────────────────
 

@@ -1,16 +1,17 @@
 name: hand_drawn_toolkit_example
 description: Example app demonstrating the hand_drawn_toolkit package.
-publish_to: none
+publish_to: "none"
 
 environment:
-  sdk: ^3.10.1
-  flutter: ">=3.27.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
   hand_drawn_toolkit:
     path: ../
+  material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:

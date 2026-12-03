@@ -135,18 +135,8 @@ const int defaultChartXDivisions = 4;
 
 // ── Chart layout measurements ──────────────────────────────────────────────
 
-const double chartPaddingLeft = 40.0;
-const double chartPaddingBottom = 12.0;
-const double chartPaddingTop = 12.0;
-const double chartPaddingRight = 12.0;
-
-/// Assembled default padding for chart painters and widgets.
-const EdgeInsets defaultChartPadding = EdgeInsets.only(
-  left: chartPaddingLeft,
-  bottom: chartPaddingBottom,
-  top: chartPaddingTop,
-  right: chartPaddingRight,
-);
+/// Default outer margin around a chart's layout bands.
+const EdgeInsets defaultChartPadding = EdgeInsets.all(12.0);
 
 const double chartTickLength = 4.0;
 const double chartTickLabelGap = 6.0;
@@ -158,7 +148,9 @@ const double chartXAxisTitleGap = 2.0;
 const double chartLegendBandHeight = 18.0;
 const double defaultChartLabelThinningGap = 8.0;
 const double chartTitleSpacing = 8.0;
-const double chartYAxisLabelOffset = 28.0;
+
+/// Gap between a Y axis's tick labels and its rotated title.
+const double chartYAxisTitleGap = 8.0;
 const double chartLegendDotRadius = 4.0;
 const double chartLegendDotOffset = 5.0;
 const double chartLegendTextOffset = 13.0;
@@ -177,7 +169,14 @@ const int wobblyCirclePoints = 12;
 
 // ── Seed offsets (centralized for collision avoidance) ──────────────────────
 
+/// Seed offset for the horizontal (X) axis line.
 const int chartAxisSeedOffset = 100;
+
+/// Seed offset for the vertical (Y) axis line.
+const int chartVerticalAxisSeedOffset = chartAxisSeedOffset + 1;
+
+/// Seed offset for a line chart's right Y-axis line.
+const int chartRightAxisSeedOffset = chartAxisSeedOffset + 2;
 const int chartGridSeedOffset = 200;
 
 /// Seed offset for vertical grid lines (numeric-X charts only). Kept

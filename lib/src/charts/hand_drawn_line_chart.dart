@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../hand_drawn_constants.dart';
 import '../hand_drawn_toolkit_defaults.dart';
 import 'chart_data.dart';
 import 'chart_interaction.dart';
+import 'chart_layout.dart'
+    show ChartFrameLayout, YAxisText, checkAxisRange, defaultNumericFormatter;
 import 'chart_widget_helpers.dart';
 import 'hand_drawn_chart_painter.dart';
 import 'line_series_resolver.dart';
@@ -22,6 +24,11 @@ import 'line_series_resolver.dart';
 /// helper is the single source of truth, so a standalone
 /// [HandDrawnLegend] fed the same data renders the exact same
 /// entries.
+///
+/// With [LineChartData.rightYAxis] set, the painter also draws a second
+/// Y axis along the right edge, reserves a band for its labels, and
+/// measures, paints and hit-tests each series on its own axis (see
+/// [RightYAxis]).
 class HandDrawnLineChartPainter extends HandDrawnChartPainter {
   HandDrawnLineChartPainter({
     required this.data,
@@ -67,9 +74,66 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
         }
       }
     }
+    _checkRightAxis(data);
   }
 
   final LineChartData data;
+
+  // ── Right Y axis ───────────────────────────────────────────────────────
+
+  static void _checkRightAxis(LineChartData data) {
+    final right = data.rightYAxis;
+    if (right != null) {
+      checkAxisRange(
+        right.min,
+        right.max,
+        minName: 'rightYAxis.min',
+        maxName: 'rightYAxis.max',
+      );
+      return;
+    }
+    final onRight = [
+      for (final s in data.series)
+        if (s.yAxis == YAxisSide.right) s.name,
+      for (final f in data.functionSeries)
+        if (f.yAxis == YAxisSide.right) f.name,
+    ];
+    if (onRight.isNotEmpty) {
+      throw ArgumentError(
+        'Series on YAxisSide.right need LineChartData.rightYAxis, which is '
+        'null: ${onRight.map((name) => '"$name"').join(', ')}.',
+      );
+    }
+  }
+
+  /// The right axis's tick labels, formatted with
+  /// [RightYAxis.valueFormatter], and its title ([RightYAxis.label]), laid
+  /// out once. Null without [LineChartData.rightYAxis].
+  @override
+  late final YAxisText? rightAxisText = switch (data.rightYAxis) {
+    null => null,
+    final right => YAxisText.layout(
+      min: right.min,
+      max: right.max,
+      divisions: yDivisions,
+      format: right.valueFormatter ?? defaultNumericFormatter,
+      title: right.label,
+      style: labelStyle,
+    ),
+  };
+
+  /// Maps a Y value on [side] to a canvas Y within [frame]'s chart area.
+  /// The constructor guarantees [LineChartData.rightYAxis] is set whenever
+  /// a series is on [YAxisSide.right].
+  double _yOn(ChartFrameLayout frame, YAxisSide side, double value) =>
+      switch (side) {
+        YAxisSide.left => frame.yToCanvas(value),
+        YAxisSide.right => frame.scaleToCanvasY(
+          value,
+          min: data.rightYAxis!.min,
+          max: data.rightYAxis!.max,
+        ),
+      };
 
   /// Computes an immutable layout snapshot for this line chart at [size].
   ///
@@ -95,7 +159,7 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
         final pt = series.displayPoints[i];
         final center = Offset(
           frame.xToCanvasValue(pt.x),
-          frame.yToCanvas(pt.y),
+          _yOn(frame, series.yAxis, pt.y),
         );
         allPoints.add(
           LinePointLayout(
@@ -104,6 +168,7 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
             pointIndex: i,
             rawPoint: pt,
             center: center,
+            yAxis: series.yAxis,
           ),
         );
       }
@@ -116,7 +181,7 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
         if (run.length < 2) continue;
         final canvas = [
           for (final p in run)
-            Offset(frame.xToCanvasValue(p.x), frame.yToCanvas(p.y)),
+            Offset(frame.xToCanvasValue(p.x), _yOn(frame, series.yAxis, p.y)),
         ];
         for (int i = 0; i < run.length - 1; i++) {
           allSegments.add(
@@ -128,6 +193,7 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
               rawEndPoint: run[i + 1],
               start: canvas[i],
               end: canvas[i + 1],
+              yAxis: series.yAxis,
             ),
           );
         }
@@ -142,30 +208,29 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
     );
   }
 
-  /// Paints line series with a semi-transparent fill below each line.
+  /// Paints each series' line and, where the series shows a fill, a
+  /// semi-transparent fill between the line and the drawn X axis line.
   ///
-  /// By default the fill area extends from the data line down to the
-  /// bottom of the chart area (`chartArea.bottom`). When the chart has
-  /// opted into a zero-crossing horizontal axis
-  /// (`data.axisDisplay.horizontal == AxisDisplayMode.zeroCrossing`)
-  /// AND zero is inside the visible Y range, the fill instead anchors
-  /// to the zero baseline — so positive lobes fill downward to zero and
-  /// negative lobes fill upward to zero. This matches the visual
-  /// relationship a moved-axis chart implies.
+  /// The X axis line is the chart area's bottom edge or, when the chart has
+  /// a zero-crossing horizontal axis
+  /// (`data.axisDisplay.horizontal == AxisDisplayMode.zeroCrossing`) and
+  /// zero is inside the visible Y range, the zero line. Fill above the axis
+  /// line runs down to it and fill below runs up to it.
+  ///
+  /// Each series is drawn on its own axis ([LineSeriesData.yAxis]), and
+  /// every series fills to the same drawn axis line, whichever axis it is
+  /// on.
   @override
   void paintData(Canvas canvas, Size size) {
-    // Resolve the fill baseline once per paint. Falls back to the chart
-    // bottom whenever zero-crossing is off OR zero isn't inside the
-    // visible Y range.
-    final useZeroBaseline =
-        data.axisDisplay.horizontal == AxisDisplayMode.zeroCrossing &&
-        frame.isZeroVisibleY;
-    final fillBaselineY = useZeroBaseline ? yToCanvas(0) : chartArea.bottom;
+    final fillBaselineY = frame.resolvedHorizontalAxisY(
+      zeroCrossing: data.axisDisplay.horizontal == AxisDisplayMode.zeroCrossing,
+    );
 
     final resolved = resolveLineSeries(data);
 
     for (int s = 0; s < resolved.length; s++) {
       final series = resolved[s];
+      double toY(double v) => _yOn(frame, series.yAxis, v);
 
       // Per-run rendering: each pathRun becomes an independent fill +
       // stroke. Ordinary series always have a single run; function series
@@ -175,28 +240,12 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
         if (run.isEmpty) continue;
 
         final points = [
-          for (final p in run) Offset(xToCanvasValue(p.x), yToCanvas(p.y)),
+          for (final p in run) Offset(xToCanvasValue(p.x), toY(p.y)),
         ];
 
         if (series.showFill && points.length >= 2) {
           final fillPath = Path();
-          if (useZeroBaseline) {
-            _appendSignSplitFill(
-              fillPath,
-              run,
-              points,
-              fillBaselineY,
-              xToCanvasValue,
-            );
-          } else {
-            fillPath.moveTo(points.first.dx, fillBaselineY);
-            for (final p in points) {
-              fillPath.lineTo(p.dx, p.dy);
-            }
-            fillPath.lineTo(points.last.dx, fillBaselineY);
-            fillPath.close();
-          }
-
+          _appendFillToBaseline(fillPath, points, fillBaselineY);
           canvas.drawPath(
             fillPath,
             Paint()
@@ -256,7 +305,7 @@ class HandDrawnLineChartPainter extends HandDrawnChartPainter {
         ..style = PaintingStyle.fill;
       for (int i = 0; i < series.displayPoints.length; i++) {
         final pt = series.displayPoints[i];
-        final center = Offset(xToCanvasValue(pt.x), yToCanvas(pt.y));
+        final center = Offset(xToCanvasValue(pt.x), toY(pt.y));
         final dotSeed =
             seed +
             lineDotSeedOffset +
@@ -329,7 +378,7 @@ class HandDrawnLineChart extends StatelessWidget {
   final String emptyMessage;
 
   /// When `true`, data rendering is clipped to the chart's plot area so
-  /// values outside `[minY, maxY]` can't paint outside the chart. See
+  /// values outside their axis's range can't paint outside the chart. See
   /// [HandDrawnLineChartPainter.clipToChartArea] for details.
   final bool clipToChartArea;
 
@@ -429,100 +478,73 @@ class HandDrawnLineChart extends StatelessWidget {
   }
 }
 
-// Builds a fill path that respects the y=0 baseline by emitting a
-// separate closed sub-region per contiguous run of same-sign data.
+// Appends to [fillPath] the region between the polyline [points] and the
+// horizontal line at canvas Y [baselineY]: one closed sub-path per region,
+// a stretch of points on one side of the line, so each region fills
+// toward the line from its own side.
 //
-// Zero-endpoint handling:
-//   * A data point at exactly y==0 acts as a natural boundary and does
-//     not trigger interpolation — its canvas position is already on the
-//     baseline. The current region closes at that point; the next
-//     region opens from the same point.
-//   * A segment with BOTH endpoints at y==0 contributes nothing to
-//     fill (zero-height strip) and is skipped.
-//   * A segment strictly flipping sign (y0*y1 < 0) gets an
-//     interpolated crossing X inserted as the closing vertex of the
-//     current region and opening vertex of the next.
-void _appendSignSplitFill(
+//   * A point exactly on the line closes the region before it and opens
+//     the region after it.
+//   * A segment strictly crossing the line gets the crossing point,
+//     interpolated along the segment, as the closing vertex of one region
+//     and the opening vertex of the next.
+void _appendFillToBaseline(
   Path fillPath,
-  List<LinePoint> dataPoints,
-  List<Offset> canvasPoints,
+  List<Offset> points,
   double baselineY,
-  double Function(double) xToCanvasValue,
 ) {
-  // Sign: -1, 0, +1. A "region" collects consecutive points whose
-  // sign is not strictly opposite to the region's sign.
-  int signOf(double y) => y == 0 ? 0 : (y > 0 ? 1 : -1);
+  // +1 above the line, -1 below it and 0 on it (canvas Y grows downward).
+  int sideOf(Offset p) => p.dy == baselineY ? 0 : (p.dy < baselineY ? 1 : -1);
 
-  // Current region buffer of canvas-space vertices.
-  final region = <Offset>[];
-  int regionSign = 0;
+  final region = <Offset>[points.first];
 
-  void flushRegion() {
-    if (region.length < 2) {
-      region.clear();
-      return;
+  void closeRegion() {
+    if (region.length >= 2) {
+      fillPath.moveTo(region.first.dx, baselineY);
+      for (final p in region) {
+        fillPath.lineTo(p.dx, p.dy);
+      }
+      fillPath.lineTo(region.last.dx, baselineY);
+      fillPath.close();
     }
-    fillPath.moveTo(region.first.dx, baselineY);
-    for (final p in region) {
-      fillPath.lineTo(p.dx, p.dy);
-    }
-    fillPath.lineTo(region.last.dx, baselineY);
-    fillPath.close();
     region.clear();
   }
 
-  for (int i = 0; i < dataPoints.length; i++) {
-    final y = dataPoints[i].y;
-    final sign = signOf(y);
-    final canvasPt = canvasPoints[i];
+  for (int i = 1; i < points.length; i++) {
+    final previous = points[i - 1];
+    final point = points[i];
+    final previousSide = sideOf(previous);
+    final side = sideOf(point);
 
-    if (region.isEmpty) {
-      region.add(canvasPt);
-      regionSign = sign;
-      continue;
-    }
-
-    final prevY = dataPoints[i - 1].y;
-    final prevSign = signOf(prevY);
-
-    if (prevSign * sign < 0) {
-      // Strict sign flip — interpolate crossing X in data space,
-      // emit crossing as closing vertex, flush, reopen from crossing.
-      final t = prevY / (prevY - y); // 0..1 along the segment
-      final crossingDataX =
-          dataPoints[i - 1].x + (dataPoints[i].x - dataPoints[i - 1].x) * t;
-      final crossingCanvasX = xToCanvasValue(crossingDataX);
-      final crossingPt = Offset(crossingCanvasX, baselineY);
-
-      region.add(crossingPt);
-      flushRegion();
-      region.add(crossingPt);
-      region.add(canvasPt);
-      regionSign = sign;
-    } else if (prevSign == 0 && sign != 0) {
-      // Previous point was exactly at zero and we're leaving it. The
-      // previous point already sits on the baseline. Flush whatever
-      // region we had (which may be just a boundary point + earlier
-      // content), then start the new region from the same zero point.
-      flushRegion();
-      region.add(canvasPoints[i - 1]);
-      region.add(canvasPt);
-      regionSign = sign;
-    } else if (sign == 0 && prevSign != 0) {
-      // Arriving at an exact-zero point. Include it as the closing
-      // boundary of the current region, flush, then hold the zero
-      // point as a seed for the next region (will be extended on the
-      // next iteration).
-      region.add(canvasPt);
-      flushRegion();
-      region.add(canvasPt);
-      regionSign = 0;
+    if (previousSide * side < 0) {
+      // The segment crosses the line: end this region at the crossing
+      // and start the next one there.
+      final t = (previous.dy - baselineY) / (previous.dy - point.dy);
+      final crossing = Offset(
+        previous.dx + (point.dx - previous.dx) * t,
+        baselineY,
+      );
+      region.add(crossing);
+      closeRegion();
+      region
+        ..add(crossing)
+        ..add(point);
+    } else if (previousSide == 0 && side != 0) {
+      // Leaving the line: the previous point opens the next region.
+      closeRegion();
+      region
+        ..add(previous)
+        ..add(point);
+    } else if (side == 0 && previousSide != 0) {
+      // Arriving on the line: the point closes this region and opens the
+      // next.
+      region.add(point);
+      closeRegion();
+      region.add(point);
     } else {
-      // Same sign (or one of them is zero on a zero-to-zero segment).
-      region.add(canvasPt);
-      if (regionSign == 0) regionSign = sign;
+      region.add(point);
     }
   }
 
-  flushRegion();
+  closeRegion();
 }

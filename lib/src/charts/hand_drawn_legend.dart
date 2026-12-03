@@ -79,25 +79,25 @@ class HandDrawnLegend extends StatelessWidget {
   /// neutral default sized at [chartLegendFontSize].
   final TextStyle? textStyle;
 
-  /// Color of the wobbly border drawn when [config.boxed] is true.
+  /// Color of the wobbly border drawn when [ChartLegendConfig.boxed] is true.
   /// Defaults to [HandDrawnDefaults.chartAxisColor] so a standalone
   /// legend matches its chart's axis tone.
   final Color borderColor;
 
-  /// Width of the wobbly border stroke when [config.boxed] is true.
+  /// Width of the wobbly border stroke when [ChartLegendConfig.boxed] is true.
   ///
   /// Defaults to [HandDrawnDefaults.strokeWidth]. A chart's own boxed legend
   /// uses its tick stroke width, 1.0.
   final double strokeWidth;
 
-  /// Fill color of the box when [config.boxed] is true.
+  /// Fill color of the box when [ChartLegendConfig.boxed] is true.
   ///
   /// Defaults to [HandDrawnDefaults.containerBackgroundColor]. A chart's own
   /// boxed legend has no fill.
   final Color backgroundColor;
 
   /// How far [backgroundColor] extends relative to the border when
-  /// [config.boxed] is true. See [HandDrawnContainer.fillExtent].
+  /// [ChartLegendConfig.boxed] is true. See [HandDrawnContainer.fillExtent].
   final HandDrawnFillExtent fillExtent;
 
   /// Seed for the wobbly border's deterministic stroke jitter.

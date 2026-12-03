@@ -257,6 +257,7 @@ class LineChartLayout {
         point: nearestPoint.rawPoint,
         center: nearestPoint.center,
         distance: nearestPointDist,
+        yAxis: nearestPoint.yAxis,
       );
     }
 
@@ -297,6 +298,7 @@ class LineChartLayout {
           nearestT,
         ),
         distance: nearestSegDist,
+        yAxis: nearestSeg.yAxis,
       );
     }
 
@@ -311,6 +313,7 @@ class LinePointLayout {
     required this.pointIndex,
     required this.rawPoint,
     required this.center,
+    required this.yAxis,
     this.seriesName,
   });
 
@@ -328,6 +331,10 @@ class LinePointLayout {
 
   /// Canvas position of the point center.
   final Offset center;
+
+  /// The axis the point's series is measured against; [rawPoint]'s Y is
+  /// in that axis's units.
+  final YAxisSide yAxis;
 }
 
 /// Layout geometry for a logical line segment between two consecutive points.
@@ -339,6 +346,7 @@ class LineSegmentLayout {
     required this.rawEndPoint,
     required this.start,
     required this.end,
+    required this.yAxis,
     this.seriesName,
   });
 
@@ -362,6 +370,10 @@ class LineSegmentLayout {
 
   /// Canvas position of the segment end.
   final Offset end;
+
+  /// The axis the segment's series is measured against; the raw points'
+  /// Y values are in that axis's units.
+  final YAxisSide yAxis;
 }
 
 /// Sealed base type for line chart hit-test results.
@@ -389,6 +401,10 @@ sealed class LineHitTestResult {
 
   /// Distance from the query position to the hit geometry.
   double get distance;
+
+  /// The axis the hit series is measured against. Y values in the result
+  /// are in that axis's units.
+  YAxisSide get yAxis;
 }
 
 /// A hit-test result indicating a data point was hit.
@@ -400,6 +416,7 @@ final class LinePointHit extends LineHitTestResult {
     required this.point,
     required this.center,
     required this.distance,
+    required this.yAxis,
   });
 
   @override
@@ -407,6 +424,9 @@ final class LinePointHit extends LineHitTestResult {
 
   @override
   final String? seriesName;
+
+  @override
+  final YAxisSide yAxis;
 
   /// Index of the hit point within its series.
   final int pointIndex;
@@ -434,6 +454,7 @@ final class LineSegmentHit extends LineHitTestResult {
     required this.interpolatedX,
     required this.interpolatedY,
     required this.distance,
+    required this.yAxis,
   });
 
   @override
@@ -441,6 +462,9 @@ final class LineSegmentHit extends LineHitTestResult {
 
   @override
   final String? seriesName;
+
+  @override
+  final YAxisSide yAxis;
 
   /// Index of the hit segment within its series.
   final int segmentIndex;
@@ -454,13 +478,14 @@ final class LineSegmentHit extends LineHitTestResult {
   /// The nearest logical canvas point on the segment.
   final Offset nearestCanvasPoint;
 
-  /// Interpolation fraction along the segment, in [0, 1].
+  /// Interpolation fraction along the segment, in `[0, 1]`.
   final double t;
 
   /// Interpolated raw X value at the hit position.
   final double interpolatedX;
 
-  /// Interpolated raw Y value at the hit position.
+  /// Interpolated raw Y value at the hit position, in the units of the
+  /// series' axis ([yAxis]).
   final double interpolatedY;
 
   @override

@@ -61,7 +61,8 @@ enum AxisDisplayMode { edge, zeroCrossing }
 ///   left edge regardless of this setting.
 ///
 /// Tick labels are unaffected — they always render in the bottom band
-/// (X) and left gutter (Y) regardless of axis mode.
+/// (X), the left Y-axis band and, on a line chart with a [RightYAxis], the
+/// right axis band, regardless of axis mode.
 class AxisDisplay {
   const AxisDisplay({
     this.horizontal = AxisDisplayMode.edge,
@@ -248,11 +249,10 @@ class GridConfig {
 /// uses the rotated label width — a label that fits horizontally may
 /// not fit at 45° and vice versa.
 ///
-/// Rotation reserves vertical space in the X tick band but does not
-/// adjust the chart's horizontal padding. For long edge labels with
-/// diagonal or vertical rotation, increase the chart widget's
-/// `padding.left` and/or `padding.right` to prevent spill into the
-/// Y-label gutter or past the right edge.
+/// Rotation reserves vertical space in the X tick band but no horizontal
+/// space. For long edge labels with diagonal or vertical rotation,
+/// increase the chart widget's `padding.left` and/or `padding.right` so
+/// they stay inside the widget.
 class ChartLabelConfig {
   const ChartLabelConfig({
     this.rotationDegrees = 0,
@@ -901,6 +901,112 @@ class BarChartData {
 
 // ── Line Chart ─────────────────────────────────────────────────────────────
 
+/// The vertical axis a line series is measured against.
+enum YAxisSide {
+  /// The chart's main Y axis, along the left edge ([LineChartData.minY]
+  /// to [LineChartData.maxY]).
+  left,
+
+  /// The secondary Y axis along the right edge
+  /// ([LineChartData.rightYAxis]).
+  right,
+}
+
+/// A second, independent Y scale drawn along the right edge of a line
+/// chart, so two series in different units can share the X axis.
+///
+/// Set it as [LineChartData.rightYAxis] and put a series on it with
+/// `yAxis: YAxisSide.right`:
+///
+/// ```dart
+/// String millimetres(double value) => '${value.round()} mm';
+///
+/// LineChartData(
+///   minX: 0, maxX: 11, minY: 0, maxY: 24,
+///   yAxisLabel: 'Temperature (°C)',
+///   rightYAxis: RightYAxis(
+///     min: 0,
+///     max: 100,
+///     label: 'Rainfall (mm)',
+///     valueFormatter: millimetres,
+///   ),
+///   series: [
+///     LineSeriesData(name: 'Temperature', color: red, points: temps),
+///     LineSeriesData(
+///       name: 'Rainfall',
+///       color: blue,
+///       points: rain,
+///       yAxis: YAxisSide.right,
+///     ),
+///   ],
+/// )
+/// ```
+///
+/// Its ticks sit at the same heights as the left axis's, one per Y
+/// division, so the grid lines serve both scales; choose [min] and [max]
+/// so those ticks land on round values. The chart measures the right
+/// axis's tick labels and title and reserves a band for them between the
+/// plot and any right-hand legend.
+///
+/// [min] and [max] must be finite, with `min <= max`: a
+/// [HandDrawnLineChartPainter] for the data throws an [ArgumentError]
+/// otherwise. [HandDrawnLineChart] builds that painter only when the data
+/// is not [LineChartData.isEmpty]; empty data shows its empty message.
+/// As with other chart data, a [valueFormatter] closure compares
+/// equal only to itself, so prefer a top-level or `static` function where
+/// stable equality matters (it decides whether the chart repaints).
+class RightYAxis {
+  const RightYAxis({
+    required this.min,
+    required this.max,
+    this.label,
+    this.valueFormatter,
+  });
+
+  /// Value at the bottom of the chart area.
+  final double min;
+
+  /// Value at the top of the chart area.
+  final double max;
+
+  /// Optional axis title, rendered rotated along the right edge, reading
+  /// top to bottom.
+  final String? label;
+
+  /// Optional formatter for this axis's tick labels. When null, the
+  /// chart's default numeric formatting applies.
+  final AxisValueFormatter? valueFormatter;
+
+  /// Returns a copy of this axis with the given fields replaced. Nullable
+  /// fields cannot be cleared via [copyWith]; construct a new
+  /// [RightYAxis] directly when that's needed.
+  RightYAxis copyWith({
+    double? min,
+    double? max,
+    String? label,
+    AxisValueFormatter? valueFormatter,
+  }) {
+    return RightYAxis(
+      min: min ?? this.min,
+      max: max ?? this.max,
+      label: label ?? this.label,
+      valueFormatter: valueFormatter ?? this.valueFormatter,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RightYAxis &&
+          min == other.min &&
+          max == other.max &&
+          label == other.label &&
+          valueFormatter == other.valueFormatter;
+
+  @override
+  int get hashCode => Object.hash(min, max, label, valueFormatter);
+}
+
 /// A single point on a line chart.
 ///
 /// Points are positioned using their [x] and [y] values. The [x] value
@@ -943,6 +1049,7 @@ class LineSeriesData {
     required this.points,
     required this.color,
     this.showFill = true,
+    this.yAxis = YAxisSide.left,
   });
 
   /// Display name for this series. Used for auto-generated legend entries
@@ -952,9 +1059,16 @@ class LineSeriesData {
   final List<LinePoint> points;
   final Color color;
 
-  /// Whether to draw the semi-transparent fill below this series' line.
-  /// Defaults to `true`. Set `false` for an unfilled stroke-only series.
+  /// Whether to draw the semi-transparent fill between this series' line
+  /// and the X axis line. Defaults to `true`. Set `false` for an unfilled
+  /// stroke-only series.
   final bool showFill;
+
+  /// The axis this series' Y values are measured against. Defaults to
+  /// [YAxisSide.left]. A series on [YAxisSide.right] needs
+  /// [LineChartData.rightYAxis]: a [HandDrawnLineChartPainter] for the
+  /// data throws an [ArgumentError] without it.
+  final YAxisSide yAxis;
 
   @override
   bool operator ==(Object other) =>
@@ -963,11 +1077,12 @@ class LineSeriesData {
           name == other.name &&
           listEquals(points, other.points) &&
           color == other.color &&
-          showFill == other.showFill;
+          showFill == other.showFill &&
+          yAxis == other.yAxis;
 
   @override
   int get hashCode =>
-      Object.hash(name, Object.hashAll(points), color, showFill);
+      Object.hash(name, Object.hashAll(points), color, showFill, yAxis);
 }
 
 /// A mathematical function used with [FunctionSeriesData] to plot a curve.
@@ -1013,6 +1128,7 @@ class FunctionSeriesData {
     this.sampleCount = HandDrawnDefaults.functionSampleCount,
     this.showFill = true,
     this.wobbleAnchorStride = HandDrawnDefaults.functionWobbleAnchorStride,
+    this.yAxis = YAxisSide.left,
   }) : assert(sampleCount >= 2, 'sampleCount must be at least 2'),
        assert(wobbleAnchorStride >= 1, 'wobbleAnchorStride must be >= 1');
 
@@ -1045,9 +1161,9 @@ class FunctionSeriesData {
   /// multiple runs at discontinuities.
   final int sampleCount;
 
-  /// Whether to draw the semi-transparent fill below this series' curve.
-  /// Defaults to `true`. Set `false` for an unfilled stroke-only
-  /// function series.
+  /// Whether to draw the semi-transparent fill between this series' curve
+  /// and the X axis line. Defaults to `true`. Set `false` for an unfilled
+  /// stroke-only function series.
   final bool showFill;
 
   /// Stride (in samples) between pinned wobble anchors along the curve.
@@ -1061,6 +1177,12 @@ class FunctionSeriesData {
   /// Default is `10`, calibrated for the default `sampleCount: 120`.
   final int wobbleAnchorStride;
 
+  /// The axis this series' Y values are measured against. Defaults to
+  /// [YAxisSide.left]. A series on [YAxisSide.right] needs
+  /// [LineChartData.rightYAxis]: a [HandDrawnLineChartPainter] for the
+  /// data throws an [ArgumentError] without it.
+  final YAxisSide yAxis;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1071,7 +1193,8 @@ class FunctionSeriesData {
           listEquals(displayXs, other.displayXs) &&
           sampleCount == other.sampleCount &&
           showFill == other.showFill &&
-          wobbleAnchorStride == other.wobbleAnchorStride;
+          wobbleAnchorStride == other.wobbleAnchorStride &&
+          yAxis == other.yAxis;
 
   @override
   int get hashCode => Object.hash(
@@ -1082,6 +1205,7 @@ class FunctionSeriesData {
     sampleCount,
     showFill,
     wobbleAnchorStride,
+    yAxis,
   );
 }
 
@@ -1101,6 +1225,11 @@ class FunctionSeriesData {
 /// zero series, no auto-derived legend is rendered. See
 /// [ChartLegendEntries.fromLineChartData] to obtain the auto-derived
 /// list explicitly (e.g., for a standalone [HandDrawnLegend]).
+///
+/// **Two Y scales.** Series are measured against the left axis
+/// ([minY]–[maxY]) by default. Set [rightYAxis] and give a series
+/// `yAxis: YAxisSide.right` to plot it against a second scale along the
+/// right edge; see [RightYAxis].
 class LineChartData {
   const LineChartData({
     required this.series,
@@ -1117,7 +1246,19 @@ class LineChartData {
     this.axisDisplay = AxisDisplay.edge,
     this.functionSeries = const [],
     this.legend = const [],
+    this.rightYAxis,
   });
+
+  /// An optional second Y scale along the right edge, for series whose
+  /// [LineSeriesData.yAxis] or [FunctionSeriesData.yAxis] is
+  /// [YAxisSide.right]. When null, every series must be on the left
+  /// axis. When set, the right axis is drawn whether or not a series
+  /// uses it.
+  ///
+  /// The grid and a zero-crossing horizontal axis ([axisDisplay]) follow
+  /// the left scale. Every series' fill runs to the drawn X axis line,
+  /// whichever axis the series is on.
+  final RightYAxis? rightYAxis;
 
   /// Function-backed series. Each entry plots a mathematical function
   /// across the numeric x-domain.
@@ -1167,18 +1308,27 @@ class LineChartData {
   /// ```
   final List<String> xLabels;
 
-  /// Optional Y-axis title rendered rotated along the left edge.
+  /// Optional title for the left Y axis, rendered rotated along the left
+  /// edge. A right axis has its own [RightYAxis.label].
   final String? yAxisLabel;
 
   /// Optional X-axis title rendered below the X tick labels.
   final String? xAxisLabel;
 
+  /// X value at the left edge of the chart area.
   final double minX;
+
+  /// X value at the right edge of the chart area.
   final double maxX;
+
+  /// Value at the bottom of the left Y axis.
   final double minY;
+
+  /// Value at the top of the left Y axis.
   final double maxY;
 
-  /// Optional formatter for Y-axis tick labels.
+  /// Optional formatter for the left Y axis's tick labels. A right axis
+  /// has its own [RightYAxis.valueFormatter].
   final AxisValueFormatter? yValueFormatter;
 
   /// Optional formatter for X-axis tick labels (numeric mode only).
@@ -1215,6 +1365,7 @@ class LineChartData {
     AxisDisplay? axisDisplay,
     List<FunctionSeriesData>? functionSeries,
     List<LegendEntry>? legend,
+    RightYAxis? rightYAxis,
   }) {
     return LineChartData(
       series: series ?? this.series,
@@ -1231,6 +1382,7 @@ class LineChartData {
       axisDisplay: axisDisplay ?? this.axisDisplay,
       functionSeries: functionSeries ?? this.functionSeries,
       legend: legend ?? this.legend,
+      rightYAxis: rightYAxis ?? this.rightYAxis,
     );
   }
 
@@ -1251,7 +1403,8 @@ class LineChartData {
           xValueFormatter == other.xValueFormatter &&
           axisDisplay == other.axisDisplay &&
           listEquals(functionSeries, other.functionSeries) &&
-          listEquals(legend, other.legend);
+          listEquals(legend, other.legend) &&
+          rightYAxis == other.rightYAxis;
 
   @override
   int get hashCode => Object.hash(
@@ -1269,6 +1422,7 @@ class LineChartData {
     axisDisplay,
     Object.hashAll(functionSeries),
     Object.hashAll(legend),
+    rightYAxis,
   );
 }
 

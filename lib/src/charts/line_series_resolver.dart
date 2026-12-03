@@ -35,6 +35,7 @@ class ResolvedLineSeries {
     required this.renderMode,
     required this.showFill,
     required this.wobbleAnchorStride,
+    required this.yAxis,
   });
 
   final String name;
@@ -62,6 +63,9 @@ class ResolvedLineSeries {
   /// ignored for [ResolvedLineRenderMode.segmentedStroke] (ordinary
   /// series use per-data-segment wobble).
   final int wobbleAnchorStride;
+
+  /// The axis the series is measured against.
+  final YAxisSide yAxis;
 }
 
 /// Resolves [LineChartData] into a render-ready list of [ResolvedLineSeries].
@@ -111,6 +115,7 @@ List<ResolvedLineSeries> resolveLineSeries(LineChartData data) {
         renderMode: ResolvedLineRenderMode.segmentedStroke,
         showFill: s.showFill,
         wobbleAnchorStride: 1, // unused for segmented stroke
+        yAxis: s.yAxis,
       ),
     );
   }
@@ -184,5 +189,6 @@ ResolvedLineSeries _resolveFunctionSeries(
     renderMode: ResolvedLineRenderMode.continuousCurve,
     showFill: f.showFill,
     wobbleAnchorStride: f.wobbleAnchorStride,
+    yAxis: f.yAxis,
   );
 }

@@ -12,12 +12,15 @@ A lightweight Flutter package for rendering hand-drawn, sketchy UI elements: con
 |:----:|:--------:|:------:|:------------:|
 | ![Base example](https://raw.githubusercontent.com/resengi/hand_drawn_toolkit/main/assets/example_base.png) | ![Notebook example](https://raw.githubusercontent.com/resengi/hand_drawn_toolkit/main/assets/example_notebook.png) | ![Charts example](https://raw.githubusercontent.com/resengi/hand_drawn_toolkit/main/assets/example_charts.png) | ![Custom and tip example](https://raw.githubusercontent.com/resengi/hand_drawn_toolkit/main/assets/example_custom.png) |
 
+**[Try the live demo](https://www.resengi.io/hand_drawn_toolkit/)** to tap the charts and status squares, type in the text fields and resize table columns, in your browser.
+
 ## Features
 
 - Realistic hand-drawn borders, dividers, and custom path shapes
 - **Charts** — bar (stacked, grouped), line (multi-series + function-backed), and scatter plots with wobbly axes, grid lines, titles, legends, auto-thinning labels, and optional zero-crossing axes
 - **Signed bar charts** — bar segments may be positive or negative; positive segments stack upward from the zero baseline, negative segments stack downward, and a single bar may mix the two
 - **Rotated tick labels and configurable legends** — opt into diagonal or vertical X-axis labels via `ChartLabelConfig`, and choose between inline, external boxed, right-side, or fully suppressed legends via `ChartLegendConfig`. A standalone `HandDrawnLegend` widget composes legends outside the chart's layout.
+- **Two Y axes on line charts** — measure a series against a second scale along the right edge with `RightYAxis`, to plot two quantities in different units over the same X axis
 - **Function-backed line series** — plot mathematical functions like `f(x) = x²` directly without manually generating point lists; sparse visible dots, dense smooth curves, and automatic discontinuity handling
 - **Per-series fill toggle and plot-area clipping** — opt out of the line fill on a per-series basis, and clip data rendering to the plot area to keep stray geometry from bleeding into axes and labels
 - **Tables** — column-aligned data tables with headers, row highlighting, titles, and optional row dividers
@@ -30,7 +33,11 @@ A lightweight Flutter package for rendering hand-drawn, sketchy UI elements: con
 - Configurable fill extent — every filled hand-drawn shape can fill its standard shape or fill to the stroke's centerline, outer edge, or inner edge via `HandDrawnFillExtent`
 - Deterministic seed-based generation — identical parameters always produce the same output
 - Path caching in the low-level painter for efficient repaints
-- Zero external dependencies — only the Flutter SDK
+- One dependency beyond the Flutter SDK: [`material_ui`](https://pub.dev/packages/material_ui), Flutter's Material library
+
+## Requirements
+
+Flutter 3.47.0 or later, and an app built on [`material_ui`](https://pub.dev/packages/material_ui): `HandDrawnTextField` needs a `Material` ancestor from `material_ui` (its `MaterialApp` and `Scaffold` provide one), and the charts' loading indicator takes its colour from `material_ui`'s theme.
 
 ## Installation
 
@@ -372,6 +379,7 @@ For asymptotic functions whose tails extend well outside the visible y-range, pa
 | `points` | `List<LinePoint>` | required | Data points (should be sorted by x) |
 | `color` | `Color` | required | Line, dot, and fill color |
 | `showFill` | `bool` | `true` | When `false`, renders only the stroke (no fill below the line) |
+| `yAxis` | `YAxisSide` | `YAxisSide.left` | The axis the series is measured against. `YAxisSide.right` needs `LineChartData.rightYAxis` (see [Two Y axes](#two-y-axes)) |
 
 #### FunctionSeriesData Properties
 
@@ -384,6 +392,7 @@ For asymptotic functions whose tails extend well outside the visible y-range, pa
 | `sampleCount` | `int` | `120` | Target number of uniform samples across `[minX, maxX]`. Must be ≥ 2. Higher = smoother curve. |
 | `showFill` | `bool` | `true` | When `false`, renders only the stroke (no fill below the curve) |
 | `wobbleAnchorStride` | `int` | `10` | Stride (in samples) between pinned wobble anchors. Smaller = tighter wobble; larger = more wobble freedom but more visible facets at anchors. Must be ≥ 1. |
+| `yAxis` | `YAxisSide` | `YAxisSide.left` | The axis the curve is measured against. `YAxisSide.right` needs `LineChartData.rightYAxis` |
 
 #### LineChartData Properties
 
@@ -400,6 +409,7 @@ For asymptotic functions whose tails extend well outside the visible y-range, pa
 | `xAxisLabel` | `String?` | `null` | X-axis title below tick labels |
 | `yValueFormatter` | `AxisValueFormatter?` | `null` | Custom Y-axis label formatter |
 | `xValueFormatter` | `AxisValueFormatter?` | `null` | Custom X-axis label formatter (numeric mode only) |
+| `rightYAxis` | `RightYAxis?` | `null` | A second Y scale along the right edge, for series with `yAxis: YAxisSide.right` (see [Two Y axes](#two-y-axes)) |
 
 ##### Validation contract
 
@@ -409,6 +419,57 @@ For asymptotic functions whose tails extend well outside the visible y-range, pa
 - when `functionSeries` is non-empty, `minX < maxX` is required
 
 are validated at first layout/paint by the internal resolver and throw `ArgumentError` with a descriptive message if violated. This means a misconfigured chart will throw the first time it is rendered (loud, early, before reaching production), but explicit empty-list inputs (e.g. `xLabels: []` on a function-only chart) are accepted as semantically valid.
+
+A right Y axis adds two more rules: a series on `YAxisSide.right` needs `rightYAxis`, and `rightYAxis` needs finite `min` and `max` with `min <= max`. Building a `HandDrawnLineChartPainter` checks them and throws an `ArgumentError` naming the problem. `HandDrawnLineChart` builds its painter only when its data has something to draw, so an empty chart shows its empty message.
+
+#### Two Y axes
+
+To plot two quantities in different units over the same X axis, give the chart a `RightYAxis` and put a series on it with `yAxis: YAxisSide.right`:
+
+<img src="https://raw.githubusercontent.com/resengi/hand_drawn_toolkit/main/assets/example_two_y_axes.png" width="600" alt="A line chart of monthly temperature against the left axis in degrees and rainfall against the right axis in millimetres">
+
+```dart
+String millimetres(double value) => '${value.round()} mm';
+
+final data = LineChartData(
+  title: 'Temperature and Rainfall',
+  yAxisLabel: 'Temperature (°C)',
+  minX: 0, maxX: 11,
+  minY: 0, maxY: 24,
+  xLabels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  rightYAxis: RightYAxis(
+    min: 0, max: 100,
+    label: 'Rainfall (mm)',
+    valueFormatter: millimetres,
+  ),
+  series: [
+    LineSeriesData(name: 'Temperature', color: Colors.orange, points: temps),
+    LineSeriesData(
+      name: 'Rainfall',
+      color: Colors.teal,
+      points: rainfall,
+      yAxis: YAxisSide.right,
+      showFill: false,
+    ),
+  ],
+);
+```
+
+- **Shared grid.** The right axis has a tick label at each Y division, at the same heights as the left axis's, so one set of grid lines serves both. Pick `min` and `max` so those ticks land on round values (here 0–24 °C and 0–100 mm, with the default 4 divisions).
+- **Measured bands.** The chart measures each axis's tick labels and title and reserves a band for them beside the plot, the right one between the plot and any right-hand legend, so neither needs extra padding.
+- **Function series too.** `FunctionSeriesData` takes the same `yAxis` setting.
+- **Zero-crossing.** A zero-crossing horizontal axis follows the left scale, crossing at its zero. Every series fills to the drawn X axis line, whichever axis it is on.
+- **Hit-testing.** See [Two-axis interaction](#two-axis-interaction).
+
+#### RightYAxis Properties
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `min` | `double` | required | Value at the bottom of the chart area. Must be finite and `<= max` |
+| `max` | `double` | required | Value at the top of the chart area. Must be finite |
+| `label` | `String?` | `null` | Axis title, rotated along the right edge, reading top to bottom |
+| `valueFormatter` | `AxisValueFormatter?` | `null` | Custom tick label formatter. A closure compares equal only to itself, so prefer a top-level or `static` function where stable equality matters |
 
 ### Scatter Plot
 
@@ -595,7 +656,7 @@ All chart widgets (`HandDrawnBarChart`, `HandDrawnLineChart`, `HandDrawnScatterP
 | `segments` | `int` | `12` | Segments per wobbly edge |
 | `yDivisions` | `int` | `4` | Number of horizontal grid lines |
 | `xDivisions` | `int` | `4` | Vertical tick divisions (numeric X only) |
-| `padding` | `EdgeInsets` | `left: 40, others: 12` | Outer padding (left gutter accommodates Y labels) |
+| `padding` | `EdgeInsets` | `EdgeInsets.all(12)` | Outer margin around the chart. The Y-axis labels and title take a measured band inside it |
 | `titleStyle` | `TextStyle?` | `null` | Chart title style override |
 | `legendStyle` | `TextStyle?` | `null` | Legend label style override |
 | `axisStrokeWidth` | `double` | `1.5` | Axis line thickness |
@@ -623,7 +684,7 @@ The chart area is divided into vertical bands computed automatically:
 4. **X-axis title band** — optional axis title
 5. **Legend band** — optional color legend (auto-generated for multi-series line charts, including function series)
 
-When the legend is configured for the right-side position via `ChartLegendConfig.externalRightBoxed`, it carves out a column from the plot area's *width* instead of stacking below it. When labels are rotated via `ChartLabelConfig`, the X tick band's height grows to accommodate the rotated bounding boxes.
+Horizontally, the Y axis's tick labels and title take a band to the left of the plot, measured from the text, so long `yValueFormatter` output or a larger `labelStyle` widens the band rather than needing more padding. When the legend is configured for the right-side position via `ChartLegendConfig.externalRightBoxed`, it carves out a column from the plot area's *width* instead of stacking below it. A line chart's right Y axis likewise takes a measured band from the plot's width, between the plot and any right-hand legend. When labels are rotated via `ChartLabelConfig`, the X tick band's height grows to accommodate the rotated bounding boxes.
 
 When labels are too dense for the available width, the chart automatically thins them — always showing the first and last, with evenly spaced labels in between.
 
@@ -742,6 +803,10 @@ When a series originates from `FunctionSeriesData`, the same hit-test API applie
 - **Segment hits cover the whole sampled curve.** Tapping anywhere along the visible curve produces a `LineSegmentHit` with interpolated `interpolatedX` and `interpolatedY` values from the sampled polyline. For discontinuous functions, taps inside a discontinuity gap simply return `null` — no segment bridges the gap, so there is nothing to hit.
 
 Series ordering for hit-test indices is: ordinary `series` first (in declaration order), then `functionSeries` (in declaration order). So `seriesIndex` values are stable and predictable in mixed charts.
+
+#### Two-axis interaction
+
+On a chart with a [right Y axis](#two-y-axes), every `LinePointHit` and `LineSegmentHit` (and every `LinePointLayout` and `LineSegmentLayout`) carries the `yAxis` its series is measured against. Y values in a hit, `point.y` and `interpolatedY`, are in that axis's units, so a tooltip can format them with the matching axis formatter.
 
 ## Tables
 
@@ -1227,7 +1292,7 @@ CustomPaint(
 
 6. **Determinism** — All randomness flows through `dart:math.Random(seed)`, so identical parameters always produce identical strokes.
 
-7. **Chart geometry** — Chart layout is computed from a single canonical frame builder shared by both `paint()` and `computeLayout()`. Coordinate helpers are pure functions of immutable frame data, ensuring layout snapshots always match the rendered output. In debug, the frame builder asserts when the available height is insufficient for the configured title, axis, and legend bands; in release, the plot region is clamped so it can never invert.
+7. **Chart geometry** — Chart layout is computed from a single canonical frame builder shared by both `paint()` and `computeLayout()`. Coordinate helpers are pure functions of immutable frame data, ensuring layout snapshots always match the rendered output. In debug, the frame builder asserts when the available height or width is insufficient for the configured title, axis, and legend bands; in release, the plot region is clamped so it can never invert.
 
 8. **Function-series resolution** — A small internal resolver layer transforms `LineChartData` into a render-ready list of resolved series. Ordinary `LineSeriesData` passes through unchanged; `FunctionSeriesData` is uniformly sampled across `[minX, maxX]`, with non-finite samples splitting the curve into independent runs at each discontinuity. Sparse `displayPoints` are evaluated separately at the user-provided `displayXs`. The painter consumes resolved series uniformly — it doesn't need to know whether a series came from points or a function.
 
@@ -1249,8 +1314,6 @@ ListView.builder(
   ),
 )
 ```
-
-**Increase left padding for formatted Y labels** — the default 40 px left padding suits short numeric labels. When using a `yValueFormatter` that produces longer strings (e.g. `"$1,234.56"`), increase the left padding to prevent clipping.
 
 **Give charts enough vertical space** — the plot region shares height with optional title, X tick label, axis title, and legend bands. At very small heights these bands can squeeze the plot to zero. If you see debug asserts about insufficient vertical space, either increase the chart height or omit bands you don't need.
 

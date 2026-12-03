@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hand_drawn_toolkit/hand_drawn_toolkit.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'test_utils.dart';
 
@@ -320,9 +320,8 @@ void main() {
         ),
       ],
     );
-    final layout = HandDrawnLineChartPainter(
-      data: data,
-    ).computeLayout(kChartTestSize);
+    final layout = HandDrawnLineChartPainter(data: data)
+        .computeLayout(kChartTestSize);
 
     // Assert on the surviving xs (semantic content) rather than .length
     // (an aggregation count that could change for unrelated reasons).

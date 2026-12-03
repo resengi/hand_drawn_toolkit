@@ -94,12 +94,28 @@ class ChartFrameLayout {
 
   // ── Coordinate mapping ──────────────────────────────────────────────────
 
-  /// Converts a Y data value to canvas Y coordinate.
-  double yToCanvas(double value) {
-    if (yMax == yMin) return chartArea.center.dy;
-    final fraction = (value - yMin) / (yMax - yMin);
+  /// Converts [value] on a vertical scale running from [min] at the chart
+  /// area's bottom to [max] at its top into a canvas Y coordinate. A scale
+  /// with `min == max` maps every value to the vertical center.
+  double scaleToCanvasY(
+    double value, {
+    required double min,
+    required double max,
+  }) {
+    if (max == min) return chartArea.center.dy;
+    final fraction = (value - min) / (max - min);
     return chartArea.bottom - chartArea.height * fraction;
   }
+
+  /// Converts a Y data value to canvas Y coordinate on the chart's Y scale
+  /// ([yMin] to [yMax]).
+  double yToCanvas(double value) => scaleToCanvasY(value, min: yMin, max: yMax);
+
+  /// Canvas Y of the boundary of Y division [index] of [divisions],
+  /// counting up from the chart area's bottom (index 0) to its top
+  /// (index [divisions]). Tick labels and grid lines sit at these heights.
+  double yAtDivision(int index, int divisions) =>
+      chartArea.bottom - chartArea.height * (index / divisions);
 
   /// Converts an X data value to canvas X coordinate using numeric range.
   double xToCanvasValue(double value) {
@@ -161,6 +177,12 @@ class ChartFrameLayout {
 ///
 /// This is the single canonical geometry path. Both `paint()` and
 /// `computeLayout()` call this function.
+///
+/// [leftAxisWidth] and [rightAxisWidth] are the widths of the Y-axis bands
+/// beside the chart area ([YAxisText.width]); [rightAxisWidth] is zero for
+/// a chart without a right axis. The left band sits between the padded
+/// bounds and the chart area, the right band between the chart area and a
+/// right-hand legend column.
 ChartFrameLayout buildChartFrame({
   required Size size,
   required EdgeInsets padding,
@@ -175,6 +197,8 @@ ChartFrameLayout buildChartFrame({
   required bool hasNumericXAxis,
   required List<LegendEntry> legendEntries,
   required ChartLegendConfig legendConfig,
+  required double leftAxisWidth,
+  required double rightAxisWidth,
   ChartLabelConfig xLabelConfig = ChartLabelConfig.horizontal,
   double? xMin,
   double? xMax,
@@ -221,16 +245,23 @@ ChartFrameLayout buildChartFrame({
 
   if (showLegend) {
     // Width budget for the legend. Bottom-positioned: full padded
-    // width. Right-positioned: cap the CONTENT width separately from
-    // the chart/legend gap so the value passed to layoutLegend matches
-    // the final legendArea.width exactly. The invariant maintained
-    // here is `legendLayout.size.width <= legendArea.width`, which
-    // keeps wrapped or boxed legends from spilling past the reserved
-    // column. Long single-word labels still follow TextPainter's
+    // width. Right-positioned: half of the width beside the Y-axis
+    // bands, less the chart/legend gap, so the chart area keeps at least
+    // as much width as the legend column. The CONTENT width is capped
+    // separately from the gap so the value passed to layoutLegend
+    // matches the final legendArea.width exactly, maintaining
+    // `legendLayout.size.width <= legendArea.width` and keeping wrapped
+    // or boxed legends inside the reserved column whenever the axis bands
+    // fit the padded width (the assertion below covers the case where it
+    // doesn't). Long single-word labels still follow TextPainter's
     // overflow behavior — the cap governs measurement, not glyph
     // shaping.
     final legendMaxWidth = legendConfig.position == ChartLegendPosition.right
-        ? math.max(0.0, paddedBounds.width / 2 - defaultChartLegendEntryGap)
+        ? math.max(
+            0.0,
+            (paddedBounds.width - leftAxisWidth - rightAxisWidth) / 2 -
+                defaultChartLegendEntryGap,
+          )
         : paddedBounds.width;
 
     legendLayout = layoutLegend(
@@ -246,9 +277,9 @@ ChartFrameLayout buildChartFrame({
             ? legendLayout.size.height
             : math.max(legendLayout.size.height, chartLegendBandHeight);
       } else {
-        // legendMaxWidth above already enforced the half-width cap on
-        // content, so legendLayout.size.width is guaranteed to fit.
-        // Add the gap to get the total reserved width.
+        // legendMaxWidth above capped the content at half the width
+        // beside the axis bands. Add the gap to get the total reserved
+        // width.
         rightLegendWidth = legendLayout.size.width + defaultChartLegendEntryGap;
       }
     }
@@ -258,7 +289,11 @@ ChartFrameLayout buildChartFrame({
   final chartTop = paddedBounds.top + titleHeight;
   final rawBottom =
       paddedBounds.bottom - xTickHeight - xAxisTitleHeight - bottomLegendHeight;
-  final chartRight = paddedBounds.right - rightLegendWidth;
+  // The Y-axis bands sit beside the chart area: the left one inside the
+  // padded bounds, the right one between the chart area and any
+  // right-hand legend column.
+  final chartLeft = paddedBounds.left + leftAxisWidth;
+  final chartRight = paddedBounds.right - rightLegendWidth - rightAxisWidth;
 
   assert(
     rawBottom >= chartTop,
@@ -267,16 +302,17 @@ ChartFrameLayout buildChartFrame({
     'reduce the number of visible bands.',
   );
   assert(
-    chartRight >= paddedBounds.left,
-    'Chart has been given insufficient horizontal space for its '
-    'right-side legend. Provide more width or use a bottom legend.',
+    chartRight >= chartLeft,
+    'Chart has been given insufficient horizontal space for its Y axis '
+    'labels and right-side legend. Provide more width, use a bottom '
+    'legend, or shorten the axis labels.',
   );
 
   // Clamp for release safety so the plot rect never inverts.
   final chartBottom = math.max(chartTop, rawBottom);
-  final chartAreaRight = math.max(paddedBounds.left, chartRight);
+  final chartAreaRight = math.max(chartLeft, chartRight);
   final chartArea = Rect.fromLTRB(
-    paddedBounds.left,
+    chartLeft,
     chartTop,
     chartAreaRight,
     chartBottom,
@@ -305,24 +341,26 @@ ChartFrameLayout buildChartFrame({
     } else {
       // Anchor at the right edge of the padded bounds. When
       // reserveSpace is true, the rect sits to the right of the
-      // chart area. When false, the rect is sized to the legend's
-      // measured width — clamped against paddedBounds.left with
-      // math.max so a wide overlay legend can never extend past the
-      // left edge — and the rect overlays the chart area.
+      // chart area and any right axis band. When false, the rect is
+      // sized to the legend's measured width and overlays the chart
+      // area, between the two Y-axis bands so it covers neither axis's
+      // labels: it ends where the right band begins and is clamped
+      // with math.max to start no further left than the chart area.
       if (legendConfig.reserveSpace) {
         legendArea = Rect.fromLTRB(
-          chartAreaRight + defaultChartLegendEntryGap,
+          chartAreaRight + rightAxisWidth + defaultChartLegendEntryGap,
           chartTop,
           paddedBounds.right,
           chartBottom,
         );
       } else {
         final width = legendLayout.size.width;
-        final left = math.max(paddedBounds.left, paddedBounds.right - width);
+        final right = paddedBounds.right - rightAxisWidth;
+        final left = math.max(chartLeft, right - width);
         legendArea = Rect.fromLTRB(
           left,
           paddedBounds.top,
-          paddedBounds.right,
+          right,
           paddedBounds.bottom,
         );
       }
@@ -341,6 +379,71 @@ ChartFrameLayout buildChartFrame({
     xMax: xMax,
     xLabels: xLabels,
   );
+}
+
+/// Throws an [ArgumentError] unless [min] and [max] are finite with
+/// `min <= max`. [minName] and [maxName] name the bounds in the message.
+///
+/// The finite checks run first: a NaN bound compares false in both
+/// directions, so it would otherwise slip past the ordering check.
+void checkAxisRange(
+  double min,
+  double max, {
+  required String minName,
+  required String maxName,
+}) {
+  if (!min.isFinite || !max.isFinite) {
+    throw ArgumentError(
+      '$minName and $maxName must be finite, got $minName=$min, '
+      '$maxName=$max',
+    );
+  }
+  if (min > max) {
+    throw ArgumentError('$minName ($min) must be <= $maxName ($max)');
+  }
+}
+
+/// The laid-out text of a Y axis: its tick labels and optional title, and
+/// the width of the band they take beside the chart area.
+class YAxisText {
+  /// Lays out the tick labels of a scale from [min] to [max], one per Y
+  /// division boundary from bottom to top ([divisions] + 1 labels), each
+  /// formatted with [format], and the [title], if any, all in [style].
+  factory YAxisText.layout({
+    required double min,
+    required double max,
+    required int divisions,
+    required AxisValueFormatter format,
+    required String? title,
+    required TextStyle style,
+  }) {
+    final ticks = [
+      for (int i = 0; i <= divisions; i++)
+        layoutText(format(min + (max - min) * (i / divisions)), style),
+    ];
+    return YAxisText._(
+      ticks: ticks,
+      title: title == null ? null : layoutText(title, style),
+    );
+  }
+
+  YAxisText._({required this.ticks, required this.title})
+    : width =
+          chartYLabelGap +
+          ticks.fold(0.0, (widest, tp) => math.max(widest, tp.width)) +
+          (title == null ? 0 : chartYAxisTitleGap + title.height);
+
+  /// The tick labels from bottom to top. Label `i` belongs at
+  /// [ChartFrameLayout.yAtDivision] `(i, divisions)`.
+  final List<TextPainter> ticks;
+
+  /// The axis title, painted a quarter turn from horizontal, or null.
+  final TextPainter? title;
+
+  /// The width of the axis band: the gap to the chart area, the widest
+  /// tick label and, with a title, the gap to the title and the rotated
+  /// title's height.
+  final double width;
 }
 
 // ── Private measurement helpers ───────────────────────────────────────────

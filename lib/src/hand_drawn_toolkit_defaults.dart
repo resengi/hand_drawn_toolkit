@@ -195,7 +195,8 @@ abstract final class HandDrawnDefaults {
   /// scatter charts).
   static const int chartXDivisions = defaultChartXDivisions;
 
-  /// Default outer padding inside chart widgets.
+  /// Default outer margin around a chart's layout bands, 12 px on every
+  /// side. The Y-axis bands are measured from their labels inside it.
   static const EdgeInsets chartPadding = defaultChartPadding;
 
   /// Default stroke width for chart axis lines.
