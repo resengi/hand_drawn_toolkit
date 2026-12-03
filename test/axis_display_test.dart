@@ -131,9 +131,8 @@ void main() {
 
   group('Line chart point mapping with negative ranges', () {
     test('points map correctly for mixed positive/negative Y', () {
-      final layout = HandDrawnLineChartPainter(
-        data: _line(),
-      ).computeLayout(kChartTestSize);
+      final layout = HandDrawnLineChartPainter(data: _line())
+          .computeLayout(kChartTestSize);
       // y=0 is the middle of [-50, 50] → halfway up the chart area.
       final zeroPoint = layout.points.firstWhere((p) => p.rawPoint.y == 0);
       final midY = layout.chartArea.center.dy;
@@ -141,17 +140,15 @@ void main() {
     });
 
     test('negative Y points lie below the chart vertical center', () {
-      final layout = HandDrawnLineChartPainter(
-        data: _line(),
-      ).computeLayout(kChartTestSize);
+      final layout = HandDrawnLineChartPainter(data: _line())
+          .computeLayout(kChartTestSize);
       final negPoint = layout.points.firstWhere((p) => p.rawPoint.y == -40);
       expect(negPoint.center.dy, greaterThan(layout.chartArea.center.dy));
     });
 
     test('positive Y points lie above the chart vertical center', () {
-      final layout = HandDrawnLineChartPainter(
-        data: _line(),
-      ).computeLayout(kChartTestSize);
+      final layout = HandDrawnLineChartPainter(data: _line())
+          .computeLayout(kChartTestSize);
       final posPoint = layout.points.firstWhere((p) => p.rawPoint.y == 45);
       expect(posPoint.center.dy, lessThan(layout.chartArea.center.dy));
     });
@@ -159,9 +156,8 @@ void main() {
     test('axisDisplay does not affect point positions', () {
       // Point positions are pure data→canvas mapping; axis-line placement
       // must not alter where data is drawn.
-      final edgeLayout = HandDrawnLineChartPainter(
-        data: _line(),
-      ).computeLayout(kChartTestSize);
+      final edgeLayout = HandDrawnLineChartPainter(data: _line())
+          .computeLayout(kChartTestSize);
       final zeroLayout = HandDrawnLineChartPainter(
         data: _line(
           axisDisplay: const AxisDisplay(
@@ -180,9 +176,8 @@ void main() {
     });
 
     test('hit testing still works for negative-Y points', () {
-      final layout = HandDrawnLineChartPainter(
-        data: _line(),
-      ).computeLayout(kChartTestSize);
+      final layout = HandDrawnLineChartPainter(data: _line())
+          .computeLayout(kChartTestSize);
       final neg = layout.points.firstWhere((p) => p.rawPoint.y == -40);
       expect(layout.hitTest(neg.center), isNotNull);
     });
@@ -190,9 +185,8 @@ void main() {
 
   group('Scatter plot point mapping with negative ranges', () {
     test('mixed-range points map to correct quadrants', () {
-      final layout = HandDrawnScatterPlotPainter(
-        data: _scatter(),
-      ).computeLayout(kChartTestSize);
+      final layout = HandDrawnScatterPlotPainter(data: _scatter())
+          .computeLayout(kChartTestSize);
       final cx = layout.chartArea.center.dx;
       final cy = layout.chartArea.center.dy;
 
@@ -216,9 +210,8 @@ void main() {
     });
 
     test('axisDisplay does not affect point positions', () {
-      final edge = HandDrawnScatterPlotPainter(
-        data: _scatter(),
-      ).computeLayout(kChartTestSize);
+      final edge = HandDrawnScatterPlotPainter(data: _scatter())
+          .computeLayout(kChartTestSize);
       final zero = HandDrawnScatterPlotPainter(
         data: _scatter(
           axisDisplay: const AxisDisplay(
@@ -329,9 +322,9 @@ void main() {
         );
         final recorder = PictureRecorder();
         expect(
-          () => HandDrawnLineChartPainter(
-            data: data,
-          ).paint(Canvas(recorder), kChartTestSize),
+          () =>
+              HandDrawnLineChartPainter(data: data)
+                  .paint(Canvas(recorder), kChartTestSize),
           returnsNormally,
         );
         recorder.endRecording();
@@ -392,9 +385,8 @@ void main() {
       // the positive rect's bottom must be at the y=0 canvas line and
       // its top above; the negative rect's top must be at the y=0 line
       // and its bottom below.
-      final layout = HandDrawnBarChartPainter(
-        data: _bar(),
-      ).computeLayout(kChartTestSize);
+      final layout = HandDrawnBarChartPainter(data: _bar())
+          .computeLayout(kChartTestSize);
 
       // Find Q1's two segments by category index.
       final q1 = layout.segments.where((s) => s.barIndex == 0).toList();
@@ -420,9 +412,8 @@ void main() {
 
     test('axisDisplay does not affect bar segment rects', () {
       // Switching axis-line placement must not move bar geometry.
-      final edge = HandDrawnBarChartPainter(
-        data: _bar(),
-      ).computeLayout(kChartTestSize);
+      final edge = HandDrawnBarChartPainter(data: _bar())
+          .computeLayout(kChartTestSize);
       final zero = HandDrawnBarChartPainter(
         data: _bar(
           axisDisplay: const AxisDisplay(
@@ -438,9 +429,8 @@ void main() {
     });
 
     test('hit testing works for negative-value segments', () {
-      final layout = HandDrawnBarChartPainter(
-        data: _bar(),
-      ).computeLayout(kChartTestSize);
+      final layout = HandDrawnBarChartPainter(data: _bar())
+          .computeLayout(kChartTestSize);
       // Q3 is the all-negative bar (single segment value -7).
       final q3Negative = layout.segments.firstWhere((s) => s.value == -7);
       // A point inside that rect must hit-test back to the same segment.
@@ -505,9 +495,9 @@ void main() {
         );
         final recorder = PictureRecorder();
         expect(
-          () => HandDrawnBarChartPainter(
-            data: data,
-          ).paint(Canvas(recorder), kChartTestSize),
+          () =>
+              HandDrawnBarChartPainter(data: data)
+                  .paint(Canvas(recorder), kChartTestSize),
           returnsNormally,
         );
         recorder.endRecording();
@@ -643,9 +633,9 @@ void main() {
         final recorder = PictureRecorder();
         final canvas = Canvas(recorder);
         expect(
-          () => HandDrawnLineChartPainter(
-            data: categoricalLine(),
-          ).paint(canvas, kChartTestSize),
+          () =>
+              HandDrawnLineChartPainter(data: categoricalLine())
+                  .paint(canvas, kChartTestSize),
           returnsNormally,
         );
         recorder.endRecording();

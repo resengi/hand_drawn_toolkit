@@ -1,9 +1,9 @@
 import 'dart:ui' show PictureRecorder;
 
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hand_drawn_toolkit/hand_drawn_toolkit.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'test_utils.dart';
 
@@ -1587,9 +1587,8 @@ void main() {
     test('rotated config reserves more bottom space than horizontal', () {
       // Vertical labels (long words) push the chart area higher than
       // horizontal because the reserved tick band grows.
-      final horizontal = HandDrawnBarChartPainter(
-        data: longLabelBarData(),
-      ).computeLayout(kChartTestSize);
+      final horizontal = HandDrawnBarChartPainter(data: longLabelBarData())
+          .computeLayout(kChartTestSize);
       final rotated = HandDrawnBarChartPainter(
         data: longLabelBarData(),
         xLabelConfig: ChartLabelConfig.vertical,
@@ -1632,9 +1631,9 @@ void main() {
         // both paths cleanly.
         final recorder1 = PictureRecorder();
         expect(
-          () => HandDrawnBarChartPainter(
-            data: manyLabelData,
-          ).paint(Canvas(recorder1), kChartTestSize),
+          () =>
+              HandDrawnBarChartPainter(data: manyLabelData)
+                  .paint(Canvas(recorder1), kChartTestSize),
           returnsNormally,
         );
         recorder1.endRecording();
@@ -2027,9 +2026,8 @@ void main() {
     test('default inline legend reserves chartLegendBandHeight', () {
       // A chart with non-empty legend entries and no explicit
       // legendConfig reserves chartLegendBandHeight at the bottom.
-      final withLegend = HandDrawnBarChartPainter(
-        data: barWithLegend(),
-      ).computeLayout(kChartTestSize);
+      final withLegend = HandDrawnBarChartPainter(data: barWithLegend())
+          .computeLayout(kChartTestSize);
       final withoutLegend = HandDrawnBarChartPainter(
         data: const BarChartData(bars: [], legend: []),
       ).computeLayout(kChartTestSize);
@@ -2180,9 +2178,8 @@ void main() {
         ],
         legend: manyEntries,
       );
-      final inline = HandDrawnBarChartPainter(
-        data: dataWithMany,
-      ).computeLayout(kChartTestSize);
+      final inline = HandDrawnBarChartPainter(data: dataWithMany)
+          .computeLayout(kChartTestSize);
       final wrapped = HandDrawnBarChartPainter(
         data: dataWithMany,
         legendConfig: ChartLegendConfig.externalBottomBoxed,

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../hand_drawn_constants.dart';
 import '../hand_drawn_toolkit_defaults.dart';
@@ -12,9 +12,10 @@ import 'chart_layout.dart';
 /// Abstract base painter for hand-drawn charts.
 ///
 /// Provides shared chart furniture: wobbly axes, grid lines, Y-axis labels,
-/// smart X-axis label placement, numeric X tick generation, optional chart
-/// title, axis titles, and an optional legend. Concrete subclasses override
-/// [paintData] to render their specific chart content.
+/// an optional second Y axis on the right, smart X-axis label placement,
+/// numeric X tick generation, optional chart title, axis titles, and an
+/// optional legend. Concrete subclasses override [paintData] to render
+/// their specific chart content.
 ///
 /// ## Layout bands
 ///
@@ -25,6 +26,12 @@ import 'chart_layout.dart';
 /// 3. **X tick label band** — categorical or numeric X labels
 /// 4. **X-axis title band** — optional axis title (e.g., "Weight (kg)")
 /// 5. **Legend band** — optional color legend
+///
+/// Horizontally, the Y axis's tick labels and title take a band to the left
+/// of the chart area, measured from the text. A right-positioned legend
+/// takes a column at the right side, and a subclass's right Y axis
+/// ([rightAxisText]) takes a measured band between the chart area and that
+/// column.
 ///
 /// The public [padding] field acts as an outer margin around these bands.
 ///
@@ -69,23 +76,16 @@ abstract class HandDrawnChartPainter extends CustomPainter {
     if (xDivisions <= 0) {
       throw ArgumentError.value(xDivisions, 'xDivisions', 'must be positive');
     }
-    // Finite-value checks run before the ordering checks below: NaN
+    checkAxisRange(yMin, yMax, minName: 'yMin', maxName: 'yMax');
+    // Finite-value checks run before the ordering check below: NaN
     // comparisons return false in Dart, so without these guards a NaN
-    // bound would slip past `yMin > yMax` and produce silent NaN canvas
+    // bound would slip past `xMin > xMax` and produce silent NaN canvas
     // coordinates downstream.
-    if (!yMin.isFinite || !yMax.isFinite) {
-      throw ArgumentError(
-        'yMin and yMax must be finite, got yMin=$yMin, yMax=$yMax',
-      );
-    }
     if (xMin != null && !xMin!.isFinite) {
       throw ArgumentError.value(xMin, 'xMin', 'must be finite');
     }
     if (xMax != null && !xMax!.isFinite) {
       throw ArgumentError.value(xMax, 'xMax', 'must be finite');
-    }
-    if (yMin > yMax) {
-      throw ArgumentError('yMin ($yMin) must be <= yMax ($yMax)');
     }
     if (xMin != null && xMax != null && xMin! > xMax!) {
       throw ArgumentError('xMin ($xMin) must be <= xMax ($xMax)');
@@ -106,23 +106,17 @@ abstract class HandDrawnChartPainter extends CustomPainter {
   final GridConfig grid;
   final TextStyle labelStyle;
 
-  /// Outer padding around the chart layout bands.
+  /// Outer margin around the chart layout bands.
   ///
-  /// The [left] value controls the gutter reserved for Y-axis labels.
-  /// The default (40 px) suits short numeric labels. When using a
-  /// [yValueFormatter] that produces longer strings (e.g. `"$1,234.56"`),
-  /// increase [left] to prevent label clipping. The same applies when
-  /// using a [labelStyle] with a larger font: the Y-axis title (when
-  /// [yAxisLabel] is set) reserves left-gutter space proportional to
-  /// the rendered text height, so increase [left] enough to clear the
-  /// label height plus a few pixels of breathing room.
+  /// The Y-axis bands are measured from their tick labels and titles, so
+  /// long [yValueFormatter] output or a larger [labelStyle] widens the
+  /// band rather than needing more padding.
   ///
   /// With rotated x-axis labels (see [ChartLabelConfig]), increase
-  /// [left] and/or [right] when the first or last tick label is long:
-  /// rotation reserves vertical space in the X tick band but does not
-  /// adjust horizontal padding, so a long diagonal or vertical label
-  /// at an edge tick can spill into the Y-label gutter or past the
-  /// chart's right edge.
+  /// `padding.left` and/or `padding.right` when the first or last tick
+  /// label is long: rotation reserves vertical space in the X tick band
+  /// but no horizontal space, so a long diagonal or vertical label at an
+  /// edge tick can extend past the widget's left or right edge.
   final EdgeInsets padding;
   final List<String> xLabels;
 
@@ -238,8 +232,32 @@ abstract class HandDrawnChartPainter extends CustomPainter {
       xLabelConfig: xLabelConfig,
       xValueFormatter: xValueFormatter,
       xDivisions: xDivisions,
+      leftAxisWidth: _leftAxisText.width,
+      rightAxisWidth: rightAxisText?.width ?? 0,
     );
   }
+
+  /// The Y axis's tick labels, formatted with [formatYValue], and its
+  /// title ([yAxisLabel]), laid out once for every layout and paint.
+  late final YAxisText _leftAxisText = YAxisText.layout(
+    min: yMin,
+    max: yMax,
+    divisions: yDivisions,
+    format: formatYValue,
+    title: yAxisLabel,
+    style: labelStyle,
+  );
+
+  /// The text of a second Y axis along the chart area's right edge, with
+  /// its tick labels at the same Y divisions as the left axis, or null for
+  /// none (the default).
+  ///
+  /// With one, the frame reserves its [YAxisText.width] between the chart
+  /// area and a right-hand legend, and [paint] draws the axis line and the
+  /// text. A subclass that returns one lays it out once, as this is read
+  /// on every layout and paint.
+  @protected
+  YAxisText? get rightAxisText => null;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -250,8 +268,11 @@ abstract class HandDrawnChartPainter extends CustomPainter {
     if (title != null) _paintTitle(canvas, padded);
     _paintGridLines(canvas);
     _paintAxes(canvas);
-    _paintYLabels(canvas);
-    if (yAxisLabel != null) _paintYAxisLabel(canvas, padded);
+    _paintYAxisText(canvas, _leftAxisText, YAxisSide.left);
+    final rightText = rightAxisText;
+    if (rightText != null) {
+      _paintYAxisText(canvas, rightText, YAxisSide.right);
+    }
     _paintXTicksOrLabels(canvas);
     if (xAxisLabel != null) _paintXAxisTitle(canvas);
     if (clipToChartArea) {
@@ -486,10 +507,21 @@ abstract class HandDrawnChartPainter extends CustomPainter {
       wobblyLine(
         Offset(verticalX, chartArea.bottom),
         Offset(verticalX, chartArea.top),
-        seed + chartAxisSeedOffset + 1,
+        seed + chartVerticalAxisSeedOffset,
       ),
       axisPaint,
     );
+    // Right Y axis, when the subclass has one — along the right edge.
+    if (rightAxisText != null) {
+      canvas.drawPath(
+        wobblyLine(
+          Offset(chartArea.right, chartArea.bottom),
+          Offset(chartArea.right, chartArea.top),
+          seed + chartRightAxisSeedOffset,
+        ),
+        axisPaint,
+      );
+    }
   }
 
   // ── Grid ─────────────────────────────────────────────────────────────
@@ -518,8 +550,7 @@ abstract class HandDrawnChartPainter extends CustomPainter {
     // grid line is the only thing marking that boundary.
     if (grid.showHorizontal) {
       for (int i = 0; i <= yDivisions; i++) {
-        final fraction = i / yDivisions;
-        final y = chartArea.bottom - chartArea.height * fraction;
+        final y = _frame.yAtDivision(i, yDivisions);
         canvas.drawPath(
           wobblyLine(
             Offset(chartArea.left, y),
@@ -607,33 +638,44 @@ abstract class HandDrawnChartPainter extends CustomPainter {
     );
   }
 
-  // ── Y-axis label ────────────────────────────────────────────────────
+  // ── Y-axis text ──────────────────────────────────────────────────────
 
-  void _paintYAxisLabel(Canvas canvas, Rect padded) {
-    final tp = layoutText(yAxisLabel!, labelStyle);
-    canvas.save();
-    final x = padded.left - tp.height - chartYAxisLabelOffset;
-    final y = chartArea.top + (chartArea.height + tp.width) / 2;
-    canvas.translate(x, y);
-    canvas.rotate(-math.pi / 2);
-    tp.paint(canvas, Offset.zero);
-    canvas.restore();
-  }
-
-  // ── Y Labels ─────────────────────────────────────────────────────────
-
-  void _paintYLabels(Canvas canvas) {
-    for (int i = 0; i <= yDivisions; i++) {
-      final fraction = i / yDivisions;
-      final value = yMin + (yMax - yMin) * fraction;
-      final y = chartArea.bottom - chartArea.height * fraction;
-
-      final tp = layoutText(formatYValue(value), labelStyle);
-      tp.paint(
-        canvas,
-        Offset(chartArea.left - tp.width - chartYLabelGap, y - tp.height / 2),
-      );
+  /// Paints [text] in its band on [side] of the chart area: each tick
+  /// label beside its Y division, and the title at the band's outer edge,
+  /// centered on the chart area's height. The left title reads bottom to
+  /// top and the right title top to bottom, so both face the chart.
+  void _paintYAxisText(Canvas canvas, YAxisText text, YAxisSide side) {
+    final area = chartArea;
+    for (int i = 0; i < text.ticks.length; i++) {
+      final tp = text.ticks[i];
+      final x = switch (side) {
+        YAxisSide.left => area.left - chartYLabelGap - tp.width,
+        YAxisSide.right => area.right + chartYLabelGap,
+      };
+      final y = _frame.yAtDivision(i, yDivisions);
+      tp.paint(canvas, Offset(x, y - tp.height / 2));
     }
+    final title = text.title;
+    if (title == null) return;
+    canvas.save();
+    // Rotated a quarter turn, the title's height runs from the band's
+    // outer edge back toward the chart.
+    switch (side) {
+      case YAxisSide.left:
+        canvas.translate(
+          area.left - text.width,
+          area.top + (area.height + title.width) / 2,
+        );
+        canvas.rotate(-math.pi / 2);
+      case YAxisSide.right:
+        canvas.translate(
+          area.right + text.width,
+          area.top + (area.height - title.width) / 2,
+        );
+        canvas.rotate(math.pi / 2);
+    }
+    title.paint(canvas, Offset.zero);
+    canvas.restore();
   }
 
   // ── X ticks / labels ─────────────────────────────────────────────────

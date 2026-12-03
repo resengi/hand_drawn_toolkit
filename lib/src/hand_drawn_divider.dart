@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import 'hand_drawn_constants.dart';
 import 'hand_drawn_line_painter.dart';
@@ -7,7 +7,7 @@ import 'hand_drawn_toolkit_helpers.dart';
 
 /// A horizontal or vertical divider rendered with a hand-drawn, sketchy stroke.
 ///
-/// Behaves like Flutter's built-in [Divider] but renders a jittered line
+/// Behaves like Material's `Divider` but renders a jittered line
 /// instead of a perfectly straight one.
 ///
 /// ```dart

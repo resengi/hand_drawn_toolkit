@@ -92,9 +92,8 @@ void main() {
     });
 
     test('stacked bar segments have correct cumulative values', () {
-      final layout = _barPainter(
-        data: _stackedBarData(),
-      ).computeLayout(kChartTestSize);
+      final layout = _barPainter(data: _stackedBarData())
+          .computeLayout(kChartTestSize);
 
       // Bar A: x=10, y=20 → cumulative [0,10], [10,30]
       final barASegments = layout.segments
@@ -128,9 +127,8 @@ void main() {
     test(
       'hitTest returns topmost segment in stacked bars (reverse paint order)',
       () {
-        final layout = _barPainter(
-          data: _stackedBarData(),
-        ).computeLayout(kChartTestSize);
+        final layout = _barPainter(data: _stackedBarData())
+            .computeLayout(kChartTestSize);
 
         // Find the top segment of bar A (category y, painted last)
         final topSeg = layout.segments
@@ -234,9 +232,8 @@ void main() {
           maxY: 100,
           points: [ScatterPoint(x: 50, y: 50, size: 2)],
         );
-        final layout = _scatterPainter(
-          data: data,
-        ).computeLayout(kChartTestSize);
+        final layout = _scatterPainter(data: data)
+            .computeLayout(kChartTestSize);
 
         final pt = layout.points[0];
         // 10px away should still hit with default tolerance of 16
@@ -279,9 +276,8 @@ void main() {
     });
 
     test('multi-series produces points and segments for all series', () {
-      final layout = _linePainter(
-        data: lineTestData(seriesCount: 3),
-      ).computeLayout(kChartTestSize);
+      final layout = _linePainter(data: lineTestData(seriesCount: 3))
+          .computeLayout(kChartTestSize);
 
       // 3 series × 5 points = 15 points
       // 3 series × 4 segments = 12 segments
@@ -492,9 +488,8 @@ void main() {
     });
 
     test('seriesName is preserved in point and segment layouts', () {
-      final layout = _linePainter(
-        data: lineTestData(seriesCount: 2),
-      ).computeLayout(kChartTestSize);
+      final layout = _linePainter(data: lineTestData(seriesCount: 2))
+          .computeLayout(kChartTestSize);
 
       for (final pt in layout.points) {
         expect(pt.seriesName, 'Series ${pt.seriesIndex}');
@@ -557,12 +552,10 @@ void main() {
     });
 
     test('title affects chart area position', () {
-      final noTitle = _barPainter(
-        data: barTestData(),
-      ).computeLayout(kChartTestSize);
-      final withTitle = _barPainter(
-        data: barTestData(title: 'My Chart'),
-      ).computeLayout(kChartTestSize);
+      final noTitle = _barPainter(data: barTestData())
+          .computeLayout(kChartTestSize);
+      final withTitle = _barPainter(data: barTestData(title: 'My Chart'))
+          .computeLayout(kChartTestSize);
 
       // Title pushes chart area down
       expect(withTitle.chartArea.top, greaterThan(noTitle.chartArea.top));

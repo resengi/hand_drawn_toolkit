@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:hand_drawn_toolkit/hand_drawn_toolkit.dart';
+import 'package:material_ui/material_ui.dart';
 
 // ── Palette ───────────────────────────────────────────────────────────────
 const _ink = Color(0xFF2C2C2C);
@@ -144,10 +144,10 @@ class _JournalPageState extends State<JournalPage> {
                   'rendering sketchy, organic lines, borders, and containers. '
                   'It generates random perpendicular offsets along a path and '
                   'smooths them with a three-point moving average to produce '
-                  'natural-looking wobble.\n\nThe package has zero external '
-                  'dependencies and relies entirely on the Flutter SDK. All '
-                  'randomness is seed-based, so identical parameters always '
-                  'produce identical strokes.',
+                  'natural-looking wobble.\n\nBeyond the Flutter SDK, the '
+                  "package depends only on material_ui, Flutter's Material "
+                  'library. All randomness is seed-based, so identical '
+                  'parameters always produce identical strokes.',
                   style: TextStyle(fontSize: 15, height: 1.6, color: _ink),
                 ),
               ),
@@ -972,6 +972,23 @@ class _JournalPageState extends State<JournalPage> {
               ),
               const SizedBox(height: 24),
 
+              _sectionHeading('Two Y Axes'),
+              const SizedBox(height: 4),
+              const Text(
+                'RightYAxis adds a second scale along the right edge. '
+                'Rainfall is measured against it, temperature against the '
+                'left axis, over the same months.',
+                style: TextStyle(fontSize: 13, height: 1.55, color: _inkLight),
+              ),
+              const SizedBox(height: 12),
+              HandDrawnLineChart(
+                data: _sampleTwoAxisLineData(),
+                grid: GridConfig.standard,
+                height: 280,
+                seed: 35,
+              ),
+              const SizedBox(height: 24),
+
               _sectionHeading('Line Chart with Boxed Bottom Legend'),
               const SizedBox(height: 4),
               const Text(
@@ -1331,6 +1348,24 @@ class _JournalPageState extends State<JournalPage> {
                 grid: _subGrid,
                 onHit: (l) => _setHit('line_discontinuous', l),
                 clipToChartArea: true,
+              ),
+              const SizedBox(height: 24),
+
+              _sectionHeading('Two Y Axes — tap a series'),
+              const SizedBox(height: 4),
+              const Text(
+                'Hits report the axis their series is on, and Y values in '
+                "that axis's units.",
+                style: TextStyle(fontSize: 13, height: 1.55, color: _inkLight),
+              ),
+              const SizedBox(height: 4),
+              _hitLabel(_hits['line_two_axes']),
+              const SizedBox(height: 8),
+              _InteractiveLineChart(
+                data: _sampleTwoAxisLineData(),
+                seed: 35,
+                grid: GridConfig.standard,
+                onHit: (l) => _setHit('line_two_axes', l),
               ),
               const SizedBox(height: 24),
 
@@ -1947,6 +1982,81 @@ double _parabola(double x) => x * x;
 double _cubic(double x) => 0.1 * x * x * x - x;
 double _reciprocal(double x) => 1 / x;
 
+const _monthAbbreviations = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _millimetres(double value) => '${value.round()} mm';
+
+LineChartData _sampleTwoAxisLineData() {
+  return const LineChartData(
+    title: 'Temperature and Rainfall',
+    yAxisLabel: 'Temperature (°C)',
+    minX: 0,
+    maxX: 11,
+    minY: 0,
+    maxY: 24,
+    xLabels: _monthAbbreviations,
+    rightYAxis: RightYAxis(
+      min: 0,
+      max: 100,
+      label: 'Rainfall (mm)',
+      valueFormatter: _millimetres,
+    ),
+    series: [
+      LineSeriesData(
+        name: 'Temperature',
+        color: Color(0xFFE8943A),
+        points: [
+          LinePoint(x: 0, y: 4),
+          LinePoint(x: 1, y: 5.5),
+          LinePoint(x: 2, y: 9),
+          LinePoint(x: 3, y: 12.5),
+          LinePoint(x: 4, y: 16),
+          LinePoint(x: 5, y: 19.5),
+          LinePoint(x: 6, y: 22),
+          LinePoint(x: 7, y: 21.5),
+          LinePoint(x: 8, y: 18),
+          LinePoint(x: 9, y: 13),
+          LinePoint(x: 10, y: 8),
+          LinePoint(x: 11, y: 5),
+        ],
+      ),
+      LineSeriesData(
+        name: 'Rainfall',
+        color: Color(0xFF4A7C6F),
+        yAxis: YAxisSide.right,
+        showFill: false,
+        points: [
+          LinePoint(x: 0, y: 78),
+          LinePoint(x: 1, y: 60),
+          LinePoint(x: 2, y: 55),
+          LinePoint(x: 3, y: 48),
+          LinePoint(x: 4, y: 50),
+          LinePoint(x: 5, y: 42),
+          LinePoint(x: 6, y: 35),
+          LinePoint(x: 7, y: 45),
+          LinePoint(x: 8, y: 52),
+          LinePoint(x: 9, y: 70),
+          LinePoint(x: 10, y: 85),
+          LinePoint(x: 11, y: 90),
+        ],
+      ),
+    ],
+  );
+}
+
 LineChartData _sampleParabolaData() {
   return const LineChartData(
     title: 'Parabola: f(x) = x²',
@@ -2243,7 +2353,10 @@ class _InteractiveLineChart extends StatelessWidget {
                       'x=${interpolatedX.toStringAsFixed(1)}, '
                       'y=${interpolatedY.toStringAsFixed(1)}',
               };
-              onHit(label);
+              final axis = hit.yAxis == YAxisSide.right
+                  ? ' on the right axis'
+                  : '';
+              onHit('$label$axis');
             } else {
               onHit(null);
             }

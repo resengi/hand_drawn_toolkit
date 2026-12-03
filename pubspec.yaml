@@ -1,7 +1,8 @@
 name: hand_drawn_toolkit
 
-description: A lightweight Flutter package for rendering hand-drawn, sketchy lines,
-  borders, and containers.
+description: >-
+  Hand-drawn, sketchy Flutter widgets: containers, dividers, text fields,
+  notebook pages, tables, and bar, line and scatter charts.
 
 version: 0.5.3
 
@@ -9,13 +10,21 @@ homepage: https://github.com/resengi/hand_drawn_toolkit
 repository: https://github.com/resengi/hand_drawn_toolkit
 issue_tracker: https://github.com/resengi/hand_drawn_toolkit/issues
 
+topics:
+  - charts
+  - data-visualization
+  - ui
+  - widget
+  - sketch
+
 environment:
-  sdk: ^3.10.1
-  flutter: ">=3.27.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:

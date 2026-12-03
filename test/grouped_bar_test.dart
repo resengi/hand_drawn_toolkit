@@ -63,17 +63,15 @@ void main() {
 
   group('Grouped geometry', () {
     test('segments per category equals sum of inner-bar segment counts', () {
-      final layout = _painter(
-        _grouped(categoryCount: 3, innerCount: 2),
-      ).computeLayout(kChartTestSize);
+      final layout = _painter(_grouped(categoryCount: 3, innerCount: 2))
+          .computeLayout(kChartTestSize);
       // Each inner bar has 1 segment → 3 categories * 2 inner bars = 6.
       expect(layout.segments, hasLength(6));
     });
 
     test('innerBarIndex covers 0..N-1 within each category', () {
-      final layout = _painter(
-        _grouped(categoryCount: 2, innerCount: 3),
-      ).computeLayout(kChartTestSize);
+      final layout = _painter(_grouped(categoryCount: 2, innerCount: 3))
+          .computeLayout(kChartTestSize);
       for (int c = 0; c < 2; c++) {
         final inCat =
             layout.segments
@@ -86,9 +84,8 @@ void main() {
     });
 
     test('inner bars sit inside their outer slot bounds', () {
-      final layout = _painter(
-        _grouped(categoryCount: 3, innerCount: 2),
-      ).computeLayout(kChartTestSize);
+      final layout = _painter(_grouped(categoryCount: 3, innerCount: 2))
+          .computeLayout(kChartTestSize);
       final outerSlotWidth = layout.chartArea.width / 3;
       for (final s in layout.segments) {
         final outerLeft = layout.chartArea.left + outerSlotWidth * s.barIndex;
@@ -99,9 +96,8 @@ void main() {
     });
 
     test('inner bars are centered within outer slot', () {
-      final layout = _painter(
-        _grouped(categoryCount: 1, innerCount: 4),
-      ).computeLayout(kChartTestSize);
+      final layout = _painter(_grouped(categoryCount: 1, innerCount: 4))
+          .computeLayout(kChartTestSize);
       // Average of inner bar centers should equal the outer slot center
       // (which is the chart area's horizontal center for a single category).
       final centers = layout.segments.map((s) => s.bounds.center.dx).toList();
@@ -112,9 +108,8 @@ void main() {
     test(
       'single inner bar collapses to outer slot center (ungrouped parity)',
       () {
-        final grouped = _painter(
-          _grouped(categoryCount: 3, innerCount: 1),
-        ).computeLayout(kChartTestSize);
+        final grouped = _painter(_grouped(categoryCount: 3, innerCount: 1))
+            .computeLayout(kChartTestSize);
         final ungrouped = _painter(
           BarChartData(
             bars: List.generate(3, (i) => _bar('inner-$i-0', [10.0 + i * 5])),
@@ -139,9 +134,8 @@ void main() {
       // category have no gap between them (so the grouping reads as a
       // coherent unit), while the gap-to-next-category is preserved by
       // the outer-slot breathing room.
-      final layout = _painter(
-        _grouped(categoryCount: 2, innerCount: 3),
-      ).computeLayout(kChartTestSize);
+      final layout = _painter(_grouped(categoryCount: 2, innerCount: 3))
+          .computeLayout(kChartTestSize);
       // Segments come out in (category, inner, segment) order, so two
       // adjacent segments with the same barIndex and consecutive
       // innerBarIndex values should touch.
@@ -210,9 +204,8 @@ void main() {
 
   group('Hit testing on grouped bars', () {
     test('hit returns correct categoryIndex/innerBarIndex/segmentIndex', () {
-      final layout = _painter(
-        _grouped(categoryCount: 3, innerCount: 2),
-      ).computeLayout(kChartTestSize);
+      final layout = _painter(_grouped(categoryCount: 3, innerCount: 2))
+          .computeLayout(kChartTestSize);
       // Pick a target segment and hit-test its center.
       final target = layout.segments.firstWhere(
         (s) => s.barIndex == 2 && s.innerBarIndex == 1,
@@ -377,9 +370,9 @@ void main() {
     test('grouped paint smoke test across 2x3 grid', () {
       final recorder = PictureRecorder();
       expect(
-        () => _painter(
-          _grouped(categoryCount: 2, innerCount: 3),
-        ).paint(Canvas(recorder), kChartTestSize),
+        () =>
+            _painter(_grouped(categoryCount: 2, innerCount: 3))
+                .paint(Canvas(recorder), kChartTestSize),
         returnsNormally,
       );
       recorder.endRecording();

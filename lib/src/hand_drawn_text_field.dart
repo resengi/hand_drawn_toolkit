@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'hand_drawn_divider.dart';
 import 'hand_drawn_toolkit_defaults.dart';
@@ -6,7 +6,9 @@ import 'hand_drawn_toolkit_defaults.dart';
 /// A text field with a hand-drawn divider underline.
 ///
 /// Wraps a standard [TextField] in a rounded container and places a
-/// [HandDrawnDivider] underneath for a sketchy aesthetic.
+/// [HandDrawnDivider] underneath for a sketchy aesthetic. Like any
+/// [TextField], it needs a [Material] ancestor from `material_ui`, which
+/// `material_ui`'s [MaterialApp] and [Scaffold] provide.
 ///
 /// ```dart
 /// HandDrawnTextField(

@@ -6,14 +6,19 @@ status squares, text fields, notebook entries (with page margins and
 Word-ruler indents), charts (bar, line, scatter, function-backed),
 discontinuous functions, tables (including resizable columns), interactive
 hit-testing across every chart variant, plot-area clipping, and custom path
-building.
+building. It runs live, built from the latest release, at
+[www.resengi.io/hand_drawn_toolkit](https://www.resengi.io/hand_drawn_toolkit/).
 
 ## Running the Example
 
-Make sure you are in the example directory, then run:
+Like the package, the example needs Flutter 3.47 or later. In the repository
+its web folder is checked in, so from the example directory
+`flutter run -d chrome` runs it as it is. Its other platform folders are not:
+create those you run on (`--empty` keeps `flutter create` from adding a test
+of its own), then run it:
 
 ```bash
-flutter pub get
+flutter create --empty --platforms=android,ios .
 flutter run
 ```
 
@@ -66,6 +71,10 @@ flutter run
   - Discontinuous function `f(x) = 1/x` with `clipToChartArea: true`,
     showing how non-finite evaluations split the curve into independent
     runs without bridging across the asymptote
+- **`RightYAxis`** — `LineChartData.rightYAxis` adds a second scale, with
+  its own labels and title, along the right edge. Temperature is measured
+  against the left axis and rainfall (`yAxis: YAxisSide.right`) against the
+  right (Temperature and Rainfall)
 - **`ChartLegendConfig` presets and standalone `HandDrawnLegend`** — three
   variants of the multi-series Mood Tracker chart show every supported
   legend layout:
@@ -85,10 +94,10 @@ flutter run
   `Stack` + drag handles, demonstrating how to extend the package's widgets
   with consumer-side interactivity
 - **Interactive charts** — every static chart above has a corresponding
-  interactive version (20 charts total: 5 bar, 5 ordinary line, 3 function,
-  3 legend-variant line, 4 scatter) using `LayoutBuilder`, `computeLayout()`,
-  and `GestureDetector` to tap chart elements and display hit-test results,
-  including:
+  interactive version (21 charts total: 5 bar, 5 ordinary line, 3 function,
+  1 two-axis line, 3 legend-variant line, 4 scatter) using `LayoutBuilder`,
+  `computeLayout()`, and `GestureDetector` to tap chart elements and display
+  hit-test results, including:
   - Bar segment hit-testing with grouped/inner labels and zero-crossing axes
   - Sealed `LineHitTestResult` switching for point vs. segment hits, with
     automatic series-name reporting in multi-series and multi-function
@@ -97,6 +106,8 @@ flutter run
     interactive) combined with full-curve segment hits
   - Discontinuity-aware hit testing — taps near the `1/x` asymptote fall
     through cleanly with no bridging segment
+  - Two-axis hit testing — hits on the rainfall series report the right
+    axis and its millimetre values
   - Hit-testing on charts using every `ChartLegendConfig` preset, including
     the standalone `HandDrawnLegend` composition
   - Scatter point hit-testing across all four axis modes

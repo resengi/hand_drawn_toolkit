@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hand_drawn_toolkit/src/charts/chart_data.dart';
 import 'package:hand_drawn_toolkit/src/charts/line_series_resolver.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('resolveLineSeries — ordinary series passthrough', () {
@@ -161,51 +161,45 @@ void main() {
   });
 
   group('LineChartData assertions', () {
-    test(
-      'functionSeries + xLabels: construction succeeds, resolveLineSeries throws',
-      () {
-        final data = LineChartData(
-          series: const [],
-          minX: 0,
-          maxX: 1,
-          minY: 0,
-          maxY: 1,
-          xLabels: const ['a', 'b'],
-          functionSeries: [
-            FunctionSeriesData(
-              name: 'f',
-              color: Colors.black,
-              function: (x) => x,
-            ),
-          ],
-        );
-        // Construction must not throw — the rule is enforced at use time.
-        expect(data, isNotNull);
-        expect(() => resolveLineSeries(data), throwsA(isA<ArgumentError>()));
-      },
-    );
+    test('functionSeries + xLabels: construction succeeds, resolveLineSeries throws', () {
+      final data = LineChartData(
+        series: const [],
+        minX: 0,
+        maxX: 1,
+        minY: 0,
+        maxY: 1,
+        xLabels: const ['a', 'b'],
+        functionSeries: [
+          FunctionSeriesData(
+            name: 'f',
+            color: Colors.black,
+            function: (x) => x,
+          ),
+        ],
+      );
+      // Construction must not throw — the rule is enforced at use time.
+      expect(data, isNotNull);
+      expect(() => resolveLineSeries(data), throwsA(isA<ArgumentError>()));
+    });
 
-    test(
-      'minX >= maxX with functionSeries: construction succeeds, resolveLineSeries throws',
-      () {
-        final data = LineChartData(
-          series: const [],
-          minX: 1,
-          maxX: 1,
-          minY: 0,
-          maxY: 1,
-          functionSeries: [
-            FunctionSeriesData(
-              name: 'f',
-              color: Colors.black,
-              function: (x) => x,
-            ),
-          ],
-        );
-        expect(data, isNotNull);
-        expect(() => resolveLineSeries(data), throwsA(isA<ArgumentError>()));
-      },
-    );
+    test('minX >= maxX with functionSeries: construction succeeds, resolveLineSeries throws', () {
+      final data = LineChartData(
+        series: const [],
+        minX: 1,
+        maxX: 1,
+        minY: 0,
+        maxY: 1,
+        functionSeries: [
+          FunctionSeriesData(
+            name: 'f',
+            color: Colors.black,
+            function: (x) => x,
+          ),
+        ],
+      );
+      expect(data, isNotNull);
+      expect(() => resolveLineSeries(data), throwsA(isA<ArgumentError>()));
+    });
 
     test('FunctionSeriesData sampleCount < 2 throws', () {
       expect(
