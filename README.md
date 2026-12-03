@@ -45,7 +45,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  hand_drawn_toolkit: ^0.5.3
+  hand_drawn_toolkit: ^0.6.0
 ```
 
 Then run:

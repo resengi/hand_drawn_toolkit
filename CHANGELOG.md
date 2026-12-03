@@ -1,3 +1,47 @@
+## 0.6.0
+
+> Note: This release has breaking changes.
+
+ - **BREAKING** **FEAT**: Adding addition y-axis and removing deprecation ([#17](https://github.com/resengi/hand_drawn_toolkit/issues/17)). ([d8a3e212](https://github.com/resengi/hand_drawn_toolkit/commit/d8a3e2121354e90e5818f7214504561f12a26951))
+
+    Releases **0.6.0**. 
+    
+    - Replaces the deprecated `package:flutter/material.dart`:
+    `HandDrawnTextField` and the charts' loading indicator use
+    `package:material_ui`, and the rest of the package uses
+    `package:flutter/widgets.dart`.
+      - Requires Flutter 3.47.0 or later (Dart 3.13).
+    - CI uses a shared Flutter 3.50.1 setup action, and adds a test job on
+    Flutter 3.47.0 and a web build of the example.
+    - A new Demo workflow deploys the example to GitHub Pages after each
+    publish. `example/web` is checked in.
+    - Upkeep: CHANGELOG cleanup, dartdoc link fixes, and pubspec description
+    and topics.
+    - `LineChartData.rightYAxis` (`RightYAxis`: `min`, `max`, `label`,
+    `valueFormatter`) adds a second Y scale. `yAxis: YAxisSide.right` puts a
+    line or function series on it, where it is drawn, filled and hit-tested.
+    - Every chart measures its Y-axis tick labels and title and reserves a
+    band for them, so long labels need no extra padding.
+       - Every line series fills to the drawn X axis line.
+    - checkout v7, upload-artifact v7, download-artifact v8 and
+    create-github-app-token v3, all on Node 24. The token step uses
+    `vars.RELEASE_APP_CLIENT_ID`.
+    
+    ## Breaking changes
+    
+    - Flutter 3.47.0 or later (Dart 3.13).
+    - Apps must be built on `material_ui`'s `MaterialApp` and `Scaffold`.
+    - Under a `package:flutter/material.dart` ancestor, `HandDrawnTextField`
+    throws "No Material widget found".
+    - The charts' loading indicator takes its colour from `material_ui`'s
+    `Theme`.
+    - The default chart padding is `EdgeInsets.all(12)` (it was 40 on the
+    left), and padding is now an outer margin around the measured Y-axis
+    bands. Every chart's plot moves slightly.
+    - `LinePointLayout`, `LineSegmentLayout`, `LinePointHit` and
+    `LineSegmentHit` take a required `yAxis`.
+
+
 ## 0.5.3
 
  - **FIX**: Addressing Container fill issue ([#16](https://github.com/resengi/hand_drawn_toolkit/issues/16)). ([3db8778c](https://github.com/resengi/hand_drawn_toolkit/commit/3db8778c16e8a40594a779212050ac714e48dfa4))
