@@ -1,3 +1,7 @@
+## 0.6.1
+
+ - **FIX**: minor demo adjustments and change to table columns ([#18](https://github.com/resengi/hand_drawn_toolkit/issues/18)). ([c5b6aec6](https://github.com/resengi/hand_drawn_toolkit/commit/c5b6aec69de867bc95a0d721c57f3e4f9e1f58b2))
+
 ## 0.6.0
 
 > Note: This release has breaking changes.

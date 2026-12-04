@@ -4,7 +4,7 @@ description: >-
   Hand-drawn, sketchy Flutter widgets: containers, dividers, text fields,
   notebook pages, tables, and bar, line and scatter charts.
 
-version: 0.6.0
+version: 0.6.1
 
 homepage: https://github.com/resengi/hand_drawn_toolkit
 repository: https://github.com/resengi/hand_drawn_toolkit
