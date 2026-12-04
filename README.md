@@ -23,7 +23,7 @@ A lightweight Flutter package for rendering hand-drawn, sketchy UI elements: con
 - **Two Y axes on line charts** — measure a series against a second scale along the right edge with `RightYAxis`, to plot two quantities in different units over the same X axis
 - **Function-backed line series** — plot mathematical functions like `f(x) = x²` directly without manually generating point lists; sparse visible dots, dense smooth curves, and automatic discontinuity handling
 - **Per-series fill toggle and plot-area clipping** — opt out of the line fill on a per-series basis, and clip data rendering to the plot area to keep stray geometry from bleeding into axes and labels
-- **Tables** — column-aligned data tables with headers, row highlighting, titles, and optional row dividers
+- **Tables** — column-aligned data tables with headers, row highlighting, titles, optional row dividers, and columns that draw their own cells
 - **Chart interaction foundation** — layout computation and typed hit-testing so consumers can build tap, hover, and drag behaviors without the package owning any interaction logic
 - Tappable status squares with check/dash indicators
 - Text fields with hand-drawn underlines
@@ -855,6 +855,36 @@ Override the text style for individual rows with `cellStyle`:
 HandDrawnTableRow(
   cells: ['Deprecated', 'N/A'],
   cellStyle: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
+)
+```
+
+### Custom Cells
+
+A column's `cellBuilder` draws its data cells in place of their text. It is called with each row's value for the column and the `TextStyle` that row's text uses (a highlighted row's carries the highlight color, unless the row sets its own `cellStyle`), and what it returns sits in the cell at the column's alignment, with at most the cell's width. Headers stay text. Give content with no text a `Semantics` label so screen readers can read it:
+
+```dart
+HandDrawnTable(
+  columns: [
+    HandDrawnTableColumn(header: 'Task', flex: 3),
+    HandDrawnTableColumn(
+      header: 'Done',
+      width: 60,
+      alignment: Alignment.center,
+      cellBuilder: (context, value, style) => Semantics(
+        label: value == 'yes' ? 'Done' : 'Not done',
+        child: HandDrawnStatusSquare(
+          color: style.color ?? Colors.black,
+          isFilled: value == 'yes',
+          indicator:
+              value == 'yes' ? StatusIndicator.check : StatusIndicator.none,
+        ),
+      ),
+    ),
+  ],
+  rows: [
+    HandDrawnTableRow(cells: ['Write the tests', 'yes']),
+    HandDrawnTableRow(cells: ['Ship it', 'no']),
+  ],
 )
 ```
 

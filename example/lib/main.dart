@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hand_drawn_toolkit/hand_drawn_toolkit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1121,16 +1123,17 @@ class _JournalPageState extends State<JournalPage> {
                     header: 'RATING',
                     width: 100,
                     alignment: Alignment.center,
+                    cellBuilder: _starRating,
                   ),
                 ],
                 rows: [
                   HandDrawnTableRow(
-                    cells: ['Dune', '412', '★★★★★'],
+                    cells: ['Dune', '412', '5'],
                     highlight: true,
                   ),
-                  HandDrawnTableRow(cells: ['Neuromancer', '271', '★★★★']),
-                  HandDrawnTableRow(cells: ['Foundation', '244', '★★★★']),
-                  HandDrawnTableRow(cells: ['Snow Crash', '480', '★★★']),
+                  HandDrawnTableRow(cells: ['Neuromancer', '271', '4']),
+                  HandDrawnTableRow(cells: ['Foundation', '244', '4']),
+                  HandDrawnTableRow(cells: ['Snow Crash', '480', '3']),
                 ],
                 rowDividers: TableDividerStyle(
                   seed: 60,
@@ -2413,6 +2416,83 @@ class _InteractiveScatterPlot extends StatelessWidget {
   }
 }
 
+// ══ STAR RATINGS ═══════════════════════════════════════════════════════════
+
+/// The rating columns' cells: a row's value is a whole number of stars,
+/// drawn in the color of the row's text, each in a square whose side is the
+/// text's font size. In a column narrower than that, the stars shrink to fit.
+Widget _starRating(BuildContext context, String value, TextStyle style) {
+  final stars = int.parse(value);
+  final color = style.color ?? _ink;
+  final size = style.fontSize ?? kDefaultFontSize;
+  return Semantics(
+    label: '$stars out of 5 stars',
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < stars; i++)
+            CustomPaint(
+              size: Size.square(size),
+              painter: HandDrawnFillPainter(
+                color: color,
+                strokeWidth: _starStrokeWidth,
+                irregularity: _starIrregularity,
+                segments: _starSegments,
+                seed: i,
+                buildPath: _starPath,
+              ),
+              foregroundPainter: HandDrawnLinePainter(
+                color: color,
+                strokeWidth: _starStrokeWidth,
+                irregularity: _starIrregularity,
+                segments: _starSegments,
+                seed: i,
+                buildPath: _starPath,
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+const _starStrokeWidth = 0.8;
+const _starIrregularity = 1.2;
+const _starSegments = 3;
+
+/// A five-pointed star centered in [size], with a margin around it as a
+/// glyph has, each of its ten edges wobbling across its length the way
+/// [HandDrawnHelpers.rectBorder]'s edges do.
+Path _starPath(Size size, HandDrawnHelpers h) {
+  final center = size.center(Offset.zero);
+  final outer = size.shortestSide * 0.4;
+  // The five points, with the notches between them at 0.4 of their radius.
+  final corners = [
+    for (int i = 0; i < 10; i++)
+      center +
+          Offset.fromDirection(
+            -math.pi / 2 + i * math.pi / 5,
+            i.isEven ? outer : outer * 0.4,
+          ),
+  ];
+  final path = Path()..moveTo(corners[0].dx, corners[0].dy);
+  for (int i = 0; i < corners.length; i++) {
+    final from = corners[i];
+    final to = corners[(i + 1) % corners.length];
+    final normal =
+        Offset(from.dy - to.dy, to.dx - from.dx) / (to - from).distance;
+    final offsets = h.smoothedOffsets();
+    for (int s = 1; s <= h.segments; s++) {
+      final point =
+          Offset.lerp(from, to, s / h.segments)! + normal * offsets[s];
+      path.lineTo(point.dx, point.dy);
+    }
+  }
+  return path..close();
+}
+
 // ══ RESIZABLE TABLE DEMO ═══════════════════════════════════════════════════
 
 class _ResizableTableDemo extends StatefulWidget {
@@ -2431,9 +2511,9 @@ class _ResizableTableDemoState extends State<_ResizableTableDemo> {
   List<double>? _widths;
 
   final _rows = const [
-    HandDrawnTableRow(cells: ['Dune', '412', '★★★★★'], highlight: true),
-    HandDrawnTableRow(cells: ['Neuromancer', '271', '★★★★']),
-    HandDrawnTableRow(cells: ['Foundation', '244', '★★★★']),
+    HandDrawnTableRow(cells: ['Dune', '412', '5'], highlight: true),
+    HandDrawnTableRow(cells: ['Neuromancer', '271', '4']),
+    HandDrawnTableRow(cells: ['Foundation', '244', '4']),
   ];
 
   List<double> _initWidths(double contentWidth) {
@@ -2471,6 +2551,7 @@ class _ResizableTableDemoState extends State<_ResizableTableDemo> {
                   header: 'RATING',
                   width: _widths![2],
                   alignment: Alignment.center,
+                  cellBuilder: _starRating,
                 ),
               ],
               rows: _rows,

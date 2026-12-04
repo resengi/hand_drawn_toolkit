@@ -8,6 +8,14 @@ import 'hand_drawn_divider.dart';
 import 'hand_drawn_toolkit_defaults.dart';
 import 'hand_drawn_toolkit_helpers.dart';
 
+/// Builds the content of a data cell from the row's [value] for the column
+/// and the [style] the row's text uses. See [HandDrawnTableColumn.cellBuilder].
+typedef HandDrawnTableCellBuilder = Widget Function(
+  BuildContext context,
+  String value,
+  TextStyle style,
+);
+
 /// Definition of a single table column.
 class HandDrawnTableColumn {
   const HandDrawnTableColumn({
@@ -15,6 +23,7 @@ class HandDrawnTableColumn {
     this.flex = 1,
     this.width,
     this.alignment = Alignment.centerLeft,
+    this.cellBuilder,
   }) : assert(flex > 0),
        assert(width == null || width > 0);
 
@@ -29,6 +38,20 @@ class HandDrawnTableColumn {
 
   /// Alignment of cell content within the column.
   final Alignment alignment;
+
+  /// Builds this column's data cells in place of their text.
+  ///
+  /// Called for each row with the row's value for this column and the style
+  /// the row's text uses, so the content can match it: a highlighted row's
+  /// style carries [HandDrawnTable.highlightColor] unless the row sets its
+  /// own [HandDrawnTableRow.cellStyle]. The result sits in the cell at
+  /// [alignment], with at most the cell's width. [HandDrawnTable.textOverflow],
+  /// [HandDrawnTable.cellMaxLines] and [HandDrawnTable.softWrap] apply only to
+  /// text cells, and the [header] is always text. Content with no text needs
+  /// a [Semantics] label for screen readers to read it.
+  ///
+  /// Null (the default) shows the value as text.
+  final HandDrawnTableCellBuilder? cellBuilder;
 }
 
 /// A single row of cell data.
@@ -41,7 +64,8 @@ class HandDrawnTableRow {
     this.highlight = false,
   });
 
-  /// Cell values, one per column.
+  /// Cell values, one per column. A column with a
+  /// [HandDrawnTableColumn.cellBuilder] builds its cell from the value.
   final List<String> cells;
 
   /// Optional per-row style override. Applied to all cells in this row.
@@ -389,10 +413,12 @@ class HandDrawnTable extends StatelessWidget {
         if (rows.isEmpty)
           Center(child: Text(emptyMessage, style: _emptyStyle))
         else ...[
-          _buildRow([for (final col in columns) col.header], _headerStyle),
+          _buildRow([
+            for (final col in columns) _cellText(col.header, _headerStyle),
+          ]),
           _buildHeaderDivider(),
           for (int i = 0; i < rows.length; i++) ...[
-            _buildDataRow(rows[i]),
+            _buildDataRow(context, rows[i]),
             if (rowDividers != null && i < rows.length - 1) _buildRowDivider(i),
           ],
         ],
@@ -536,7 +562,7 @@ class HandDrawnTable extends StatelessWidget {
 
   // ── Row builders ──────────────────────────────────────────────────────
 
-  Widget _buildDataRow(HandDrawnTableRow row) {
+  Widget _buildDataRow(BuildContext context, HandDrawnTableRow row) {
     final style =
         row.cellStyle ??
         (row.highlight
@@ -546,7 +572,11 @@ class HandDrawnTable extends StatelessWidget {
               )
             : _cellStyle);
 
-    final rowWidget = _buildRow(row.cells, style);
+    final rowWidget = _buildRow([
+      for (int i = 0; i < columns.length; i++)
+        columns[i].cellBuilder?.call(context, row.cells[i], style) ??
+            _cellText(row.cells[i], style),
+    ]);
 
     if (row.highlight) {
       return Container(
@@ -557,20 +587,20 @@ class HandDrawnTable extends StatelessWidget {
     return rowWidget;
   }
 
-  Widget _buildRow(List<String> cells, TextStyle style) {
+  Widget _cellText(String text, TextStyle style) => Text(
+    text,
+    style: style,
+    maxLines: cellMaxLines,
+    softWrap: softWrap,
+    overflow: textOverflow,
+  );
+
+  /// Lays out one row from [contents], one widget per column.
+  Widget _buildRow(List<Widget> contents) {
     final hasColumnDividers = columnDividers != null;
     final children = <Widget>[];
     for (int i = 0; i < columns.length; i++) {
-      Widget cell = Align(
-        alignment: columns[i].alignment,
-        child: Text(
-          cells[i],
-          style: style,
-          maxLines: cellMaxLines,
-          softWrap: softWrap,
-          overflow: textOverflow,
-        ),
-      );
+      Widget cell = Align(alignment: columns[i].alignment, child: contents[i]);
       if (hasColumnDividers) {
         cell = Padding(
           padding: const EdgeInsets.symmetric(

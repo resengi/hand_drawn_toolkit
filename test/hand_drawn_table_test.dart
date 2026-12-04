@@ -15,6 +15,10 @@ const _rows = [
   HandDrawnTableRow(cells: ['Carol', '45'], highlight: true),
 ];
 
+/// A cell builder whose cells are found by the key `built <value>`.
+Widget _keyedCell(BuildContext context, String value, TextStyle style) =>
+    SizedBox(key: ValueKey('built $value'), width: 10, height: 10);
+
 void main() {
   // ── Empty state ──────────────────────────────────────────────────────
 
@@ -688,6 +692,107 @@ void main() {
       final text = tester.widget<Text>(find.text('Styled'));
       expect(text.style?.fontSize, 20);
       expect(text.style?.color, const Color(0xFFFF0000));
+    });
+  });
+
+  // ── Cell builder ─────────────────────────────────────────────────────
+
+  group('HandDrawnTable cell builder', () {
+    testWidgets('a column with a cellBuilder builds its cells from the values '
+        'in place of their text', (tester) async {
+      await tester.pumpWidget(
+        testApp(
+          const HandDrawnTable(
+            columns: [
+              HandDrawnTableColumn(header: 'Name', flex: 3),
+              HandDrawnTableColumn(
+                header: 'Score',
+                width: 60,
+                cellBuilder: _keyedCell,
+              ),
+            ],
+            rows: _rows,
+          ),
+        ),
+      );
+
+      for (final value in ['42', '38', '45']) {
+        expect(find.byKey(ValueKey('built $value')), findsOneWidget);
+        expect(find.text(value), findsNothing);
+      }
+      // The other column and the headers are still text.
+      for (final text in ['Alice', 'Bob', 'Carol', 'Name', 'Score']) {
+        expect(find.text(text), findsOneWidget);
+      }
+    });
+
+    testWidgets('a cellBuilder gets the style each row\'s text uses', (
+      tester,
+    ) async {
+      const tableStyle = TextStyle(fontSize: 13, color: Color(0xFF222222));
+      const rowStyle = TextStyle(fontSize: 20, color: Color(0xFFFF0000));
+      const highlightColor = Color(0xFF6BAF7A);
+      final styles = <String, TextStyle>{};
+
+      await tester.pumpWidget(
+        testApp(
+          HandDrawnTable(
+            cellStyle: tableStyle,
+            highlightColor: highlightColor,
+            columns: [
+              const HandDrawnTableColumn(header: 'Name'),
+              HandDrawnTableColumn(
+                header: 'Score',
+                cellBuilder: (context, value, style) {
+                  styles[value] = style;
+                  return const SizedBox();
+                },
+              ),
+            ],
+            rows: const [
+              HandDrawnTableRow(cells: ['Plain', '1']),
+              HandDrawnTableRow(cells: ['Highlighted', '2'], highlight: true),
+              HandDrawnTableRow(cells: ['Styled', '3'], cellStyle: rowStyle),
+            ],
+          ),
+        ),
+      );
+
+      expect(styles['1'], tableStyle);
+      expect(styles['2']?.color, highlightColor);
+      expect(styles['2']?.fontWeight, FontWeight.w700);
+      expect(styles['3'], rowStyle);
+      // Each matches the style of the text in its row.
+      expect(tester.widget<Text>(find.text('Highlighted')).style, styles['2']);
+    });
+
+    testWidgets('a built cell sits at its column\'s alignment', (tester) async {
+      await tester.pumpWidget(
+        testApp(
+          const HandDrawnTable(
+            columns: [
+              HandDrawnTableColumn(header: 'Name', flex: 3),
+              HandDrawnTableColumn(
+                header: 'Score',
+                width: 60,
+                alignment: Alignment.centerRight,
+                cellBuilder: _keyedCell,
+              ),
+            ],
+            rows: _rows,
+          ),
+        ),
+      );
+
+      final align = tester.widget<Align>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('built 42')),
+              matching: find.byType(Align),
+            )
+            .first,
+      );
+      expect(align.alignment, Alignment.centerRight);
     });
   });
 
